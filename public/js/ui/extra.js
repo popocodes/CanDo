@@ -2,7 +2,7 @@
 (() => {
 'use strict';
 const C = window.CanDo;
-const { S, esc, api, screen, go, modal, toast, art, popo, btn, to, link, top, field, val, icon } = C;
+const { S, esc, api, screen, go, modal, toast, art, popo, btn, to, link, top, field, val, icon, pic } = C;
 const page = (body, foot = '') => `<div class="scroll center">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}`;
 const heading = (h, sub) => `<div><h1>${h}</h1><p class="sub">${sub}</p></div>`;
 const stretch = html => `<div style="align-self:stretch;display:flex;flex-direction:column;gap:10px">${html}</div>`;
@@ -25,39 +25,47 @@ function withAuth(view) {
   };
 }
 // Google and Apple need a real web page, so they are offered in the browser version only.
-const social = a => C.standalone ? '' : ['google', 'apple'].filter(n => a[n]).map(n => `<a class="btn white" style="text-decoration:none" href="/api/v2/auth/${n}/start">Continue with ${n === 'google' ? 'Google' : 'Apple'}</a>`).join('');
+const social = a => C.standalone ? '' : ['google', 'apple'].filter(n => a[n]).map(n => `<a class="btn white" style="text-decoration:none" href="/api/v2/auth/${n}/start">${pic(`icons/${n}.svg`, 'picon')}Continue with ${n === 'google' ? 'Google' : 'Apple'}</a>`).join('');
 
-function signedIn(session) {
-  S.tmp = { session };
-  if (S.data.pinSet) go('a.unlock', null, { replace: true }); else go('p.pinnew', null, { replace: true });
+// created: this sign-in made the family's account, so they are a new Commander.
+function signedIn(session, created) {
+  C.store.set('cando_signed_in', '1');
+  auth = null;
+  if (S.pin) return go('a.account', null, { replace: true }); // linked an email from Settings
+  S.tmp = { session, created, returning: !created };
+  go(created || !S.data.pinSet ? 'p.pinnew' : 'p.pin', null, { replace: true });
 }
 
-screen('a.gateway', () => ({
-  html: page(`${top({ backTo: 'role' })}<div class="grow"></div>${popo('commanders-key', 'lg')}${heading('Parent sign in', 'Create an account or log in to manage your family’s missions.')}<div class="grow"></div>`,
-    to('Create Account', 'a.signup', { arrow: true }) + to('Log In', 'a.login', { cls: 'white' }) + link(S.data.pinSet ? 'Use my HQ PIN' : 'Skip: just use a PIN', 'pin'))
-  , on: { pin: () => go(S.data.pinSet ? 'p.pin' : 'p.pinnew') }
-}));
-
 screen('a.signup', withAuth((p, a) => ({
-  html: page(`${top({ backTo: 'a.gateway' })}<div class="grow"></div>${heading('Create Account', 'Set up your Parent HQ in a minute.')}${stretch(`${email()}${password('password', 'Password')}<div class="chips"><span class="chip">8+ characters</span><span class="chip">1 number</span><span class="chip">1 symbol</span></div>${S.data.pinSet ? C.field('key', 'pin', 'Your current HQ PIN', '', 'type="password" inputmode="numeric" maxlength="4"') : ''}${btn('Create Account', 'create', { arrow: true })}${social(a)}`)}<div class="grow"></div>`),
-  on: { create: async () => { const r = await api('/api/v2/auth/signup', { method: 'POST', body: { email: val('email'), password: val('password'), pin: val('pin') } }); toast('Account created.'); signedIn(r.session); } }
+  html: page(`${top({ backTo: 'role' })}<div class="grow"></div>${heading('Create Account', 'Set up your Parent HQ in a minute.')}${stretch(`${email()}${password('password', 'Password')}<div class="chips"><span class="chip">8+ characters</span><span class="chip">1 number</span><span class="chip">1 symbol</span></div>${C.field('key', 'pin', 'Create a HQ PIN', '', 'type="password" inputmode="numeric" maxlength="4"')}${btn('Create Account', 'create', { arrow: true })}${social(a)}${link('Already have an account? Log In', 'go', 'data-to="a.login"')}`)}<div class="grow"></div>`),
+  on: { create: async () => {
+    // New users choose their HQ PIN right here, then see the tutorial.
+    const pin = val('pin');
+    if (!/^\d{4}$/.test(pin)) return toast('Create a 4-digit HQ PIN.');
+    const r = await api('/api/v2/auth/signup', { method: 'POST', body: { email: val('email'), password: val('password'), pin, attach: !!S.pin } });
+    C.setFamily(r.family);
+    await api('/api/v2/auth/new-pin', { method: 'POST', body: { session: r.session, pin } });
+    C.store.set('cando_signed_in', '1'); C.store.set('cando_role', 'parent');
+    S.pin = pin; S.tmp = {}; auth = null;
+    await C.load();
+    toast('Account created.');
+    go('p.tutorial', { n: 1 }, { replace: true });
+  } }
 })));
 
 screen('a.login', withAuth((p, a) => ({
-  html: page(`${top({ backTo: 'a.gateway' })}<div class="grow"></div>${popo('welcome-wave', 'sm')}<h1>Welcome back!</h1>${stretch(`${email()}${password('password', 'Password')}${link('Forgot password?', 'go', 'data-to="a.forgot"')}${btn('Log In', 'login', { arrow: true })}${social(a)}`)}<div class="grow"></div>`),
+  html: page(`${top({ backTo: 'role' })}<div class="grow"></div>${popo('welcome-wave', 'sm')}<h1>Welcome back!</h1>${stretch(`${email()}${password('password', 'Password')}${link('Forgot password?', 'go', 'data-to="a.forgot"')}${btn('Log In', 'login', { arrow: true })}${social(a)}${S.data.pinSet ? btn('Use PIN instead', 'pinonly', { cls: 'white' }) : ''}${a.hasAccount ? '' : link('New here? Create Account', 'go', 'data-to="a.signup"')}`)}<div class="grow"></div>`),
   on: {
+    pinonly: () => { S.tmp.pinOnly = true; go('p.pin'); },
     login: async () => {
       // 403, not 401: a wrong password must not look like a locked PIN session.
       const r = await api('/api/v2/auth/login', { method: 'POST', body: { email: val('email'), password: val('password') } });
+      C.setFamily(r.family, r.main);
+      await C.load();
       signedIn(r.session);
     }
   }
 })));
-
-screen('a.unlock', () => ({
-  html: page(`${top({ backTo: 'role' })}<div class="grow"></div>${popo('commanders-key', 'lg')}${heading('You’re signed in', 'Use your HQ PIN, or choose a new one.')}<div class="grow"></div>`,
-    to('Enter my HQ PIN', 'p.pin', { arrow: true }) + to('Set a new PIN', 'p.pinnew', { cls: 'white' }))
-}));
 
 screen('a.forgot', () => ({
   html: page(`${top({ backTo: 'a.login' })}<div class="grow"></div>${popo('explaining', 'sm')}${heading('Forgot password?', 'Enter your email and we’ll send a reset link.')}${stretch(email())}<div class="grow"></div>`, btn('Send Reset Link', 'send', { arrow: true })),
@@ -79,7 +87,7 @@ screen('a.pincode', () => ({
   html: page(`${top({ backTo: 'a.pinreset' })}<div class="grow"></div>${heading('Enter your code', 'Check your email for the 6-digit reset code.')}${stretch(C.field('key', 'code', '6-digit code', '', 'inputmode="numeric" maxlength="6"'))}${popo('self-check', 'sm')}<div class="grow"></div>`, btn('Resend code', 'again', { cls: 'white' }) + btn('Reset PIN', 'check', { arrow: true })),
   on: {
     again: async () => { if (!S.tmp.resetEmail) return go('a.pinreset'); await api('/api/v2/auth/pin-code', { method: 'POST', body: { email: S.tmp.resetEmail } }); toast('A new code is on its way.'); },
-    check: async () => { const r = await api('/api/v2/auth/pin-code/check', { method: 'POST', body: { code: val('code') } }); S.tmp = { session: r.session }; go('p.pinnew', null, { replace: true }); }
+    check: async () => { const r = await api('/api/v2/auth/pin-code/check', { method: 'POST', body: { code: val('code'), email: S.tmp.resetEmail } }); C.setFamily(r.family, r.main); await C.load(); S.tmp = { session: r.session }; go('p.pinnew', null, { replace: true }); }
   }
 }));
 
@@ -89,10 +97,10 @@ screen('a.oauth', ({ token, error }) => {
     if (r.needsPin) {
       return modal(`<h2>Link this email</h2><p class="sub">Enter your current HQ PIN.</p>${C.field('key', 'pin', 'HQ PIN', '', 'type="password" inputmode="numeric" maxlength="4"')}${btn('Link', 'ok')}`, { ok: () => finish(val('pin')) });
     }
-    C.closeModal(); signedIn(r.session);
+    C.closeModal(); C.setFamily(r.family, r.main); await C.load(); signedIn(r.session, r.created);
   };
   return {
-    html: page(`<div class="grow"></div>${popo(error ? 'try-again' : 'mission-radar', 'lg')}${heading(error ? 'Sign-in did not work' : 'Almost in', error ? esc(error) : 'Checking your sign-in…')}<div class="grow"></div>`, to('Back', 'a.gateway', { cls: 'white' })),
+    html: page(`<div class="grow"></div>${popo(error ? 'try-again' : 'spaceship-hub', 'lg')}${heading(error ? 'Sign-in did not work' : 'Almost in', error ? esc(error) : 'Checking your sign-in…')}<div class="grow"></div>`, to('Back', 'role', { cls: 'white' })),
     mount() { if (token) finish().catch(e => toast(e.message)); }
   };
 });
@@ -103,7 +111,7 @@ screen('a.account', withAuth((p, a) => {
     html: page(`${top({ backTo: 'p.settings', logo: false })}${heading('Parent account', 'An email lets you reset your PIN and password.')}${a.hasAccount
       ? stretch(`<div class="card"><b>Linked email</b><p class="sub">${esc(a.email)}</p></div>${btn('Remove this account', 'remove', { cls: 'white' })}`)
       : stretch(to('Create Account', 'a.signup', { arrow: true }) + to('Log In', 'a.login', { cls: 'white' }))}${a.smtp ? '' : '<p class="small">Email is not set up on the server yet, so reset emails cannot be sent. See SETUP.md.</p>'}`),
-    on: { remove: () => modal(`<h2>Remove the account?</h2><p class="sub">Your family data stays. Email resets stop working.</p>${btn('Yes, remove', 'yes', { cls: 'pink' })}${btn('Keep it', 'close', { cls: 'white' })}`, { yes: async () => { await api('/api/v2/auth/account', { method: 'DELETE' }); auth = null; C.closeModal(); C.render(); } }) }
+    on: { remove: () => modal(`<h2>Remove the account?</h2><p class="sub">Your family data stays. Email resets stop working.</p>${btn('Yes, remove', 'yes', { cls: 'pink' })}${btn('Keep it', 'close', { cls: 'white' })}`, { yes: async () => { await api('/api/v2/auth/account', { method: 'DELETE' }); auth = null; C.store.set('cando_signed_in', null); C.closeModal(); C.render(); } }) }
   };
 }));
 
@@ -111,12 +119,17 @@ screen('a.account', withAuth((p, a) => {
 screen('a.plans', () => {
   const b = S.data.billing;
   let plan = 'yearly';
+  const choice = (id, name, price, per, tag) => `<button type="button" class="plan" role="radio" aria-checked="${id === plan}" data-act="plan" data-p="${id}"><b>${name}</b><h2>${price}</h2><span>${per}</span><small>${tag}</small></button>`;
+  const foot = b.subscribed ? to('Back to rooms', 'p.rooms')
+    : btn('Subscribe · Family Plus', 'subscribe') + btn('Maybe later', 'back', { cls: 'white', attrs: 'data-to="p.rooms"' });
   return {
-    html: page(`${top({ backTo: 'p.rooms', logo: false })}${heading('Unlock every room', 'Bedroom is free. Family Plus opens every room for all your cadets.')}${stretch(`<div class="card">✓ All 10 planets: kitchen, bathroom, living room and more<br>✓ Unlimited cadets in one family<br>✓ Full Popo costume store</div><div class="pair"><button type="button" class="card" data-act="plan" data-p="monthly">Monthly<h2>RM12.90</h2><span class="small">per month · Cancel anytime</span></button><button type="button" class="card" data-act="plan" data-p="yearly" style="border:2.5px solid var(--purple)">Yearly<h2>RM99</h2><span class="small">per year · save 36%</span></button></div>`)}${b.subscribed ? '<span class="chip live">Family Plus is active</span>' : ''}${!b.paywall ? '<p class="small">Room locking is off on this server, so every room is already free.</p>' : ''}`,
-      b.subscribed ? to('Back to rooms', 'p.rooms') : btn('Subscribe · Family Plus', 'subscribe', { disabled: !b.ready }) + to('Maybe later', 'p.rooms', { cls: 'white' }) + (b.ready ? '' : '<p class="small" style="text-align:center">Payments are not set up on this server yet.</p>')),
+    html: `<div class="scroll plans"><h1>Unlock every room</h1><p class="sub">Bedroom is free. Family Plus opens every room for all your cadets.</p><ul class="card perks-list"><li>All 10 planets: kitchen, bathroom, living room and more</li><li>Unlimited cadets in one family</li><li>Full Popo costume store</li></ul><div class="pair" role="radiogroup" aria-label="Plan">${choice('monthly', 'Monthly', 'RM12.90', 'per month', 'Cancel anytime')}${choice('yearly', 'Yearly', 'RM99', 'per year', 'Best value · save 36%')}</div>${b.subscribed ? '<span class="chip live">Family Plus is active</span>' : ''}${!b.paywall ? '<p class="small">Room locking is off on this server, so every room is already free.</p>' : ''}${foot}</div>${C.parentNav('p.routines')}`,
     on: {
-      plan: el => { plan = el.dataset.p; el.parentElement.querySelectorAll('.card').forEach(c => { c.style.border = c === el ? '2.5px solid var(--purple)' : ''; }); },
-      subscribe: async () => { const r = await api('/api/v2/billing/checkout', { method: 'POST', body: { plan } }); location.href = r.url; }
+      plan: el => { plan = el.dataset.p; el.parentElement.querySelectorAll('.plan').forEach(c => c.setAttribute('aria-checked', c === el)); },
+      subscribe: async () => {
+        if (!b.ready) return toast('Payments are not set up yet, so rooms cannot be unlocked here.');
+        const r = await api('/api/v2/billing/checkout', { method: 'POST', body: { plan } }); location.href = r.url;
+      }
     }
   };
 });

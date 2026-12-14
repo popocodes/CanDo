@@ -7,7 +7,8 @@ const fs = require('fs');
 const multer = require('multer');
 const { ROOM_TEMPLATES, DEFAULT_ROOM_ITEMS } = require('./choreTemplates');
 const os = require('os');
-const { run, get, all, initDb, assignTemplateChore } = require('./db');
+const { run, get, all, initDb, assignTemplateChore, inFamily, currentFamily } = require('./db');
+const families = require('./families');
 const ntfy = require('./ntfy');
 const v2 = require('./v2');
 const accounts = require('./accounts');
@@ -21,6 +22,21 @@ const HOST = process.env.HOST || '0.0.0.0'; // set HOST=127.0.0.1 to restrict to
 app.use(cors());
 app.use(express.json({ limit: '15mb' }));
 app.use(express.urlencoded({ extended: true, limit: '15mb' }));
+
+// Which family is this request for? The app sends its family key with every call.
+// Phones set up before families existed send x-legacy and keep using the original database.
+const WITHOUT_FAMILY = /^\/api\/(v2\/auth\/|v2\/state$|feedback$|pairing\/(claim|status\/)|v2\/push\/status)/;
+app.use(async (req, res, next) => {
+  if (!req.path.startsWith('/api/')) return next();
+  try {
+    const legacy = req.get('x-legacy') === '1' || req.query.fam === 'legacy';
+    const key = legacy ? null : (req.get('x-family') || req.query.fam);
+    const id = key ? await families.byKey(key) : (legacy ? 'main' : null);
+    if (key && !id) return res.status(401).json({ error: 'Please log in again.', code: 'BAD_FAMILY' });
+    if (!id && !WITHOUT_FAMILY.test(req.path)) return res.status(401).json({ error: 'Log in to continue.', code: 'NO_FAMILY' });
+    inFamily(id, next);
+  } catch (err) { res.status(500).json({ error: 'Something went wrong on the server' }); }
+});
 
 // Ensure upload directory exists
 const uploadDir = path.join(__dirname, '..', 'public', 'uploads');
@@ -44,15 +60,18 @@ app.get('/CanDo.apk', (req, res) => {
 });
 
 // Serve static frontend files and root assets
+// The marketing website: candostar.com/ui/
+app.use('/ui', express.static(path.join(__dirname, '..', 'site'), { extensions: ['html'] }));
 app.use('/assets', express.static(path.join(__dirname, '..', 'assets')));
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Server-Sent Events (SSE) connections for live parent alerts
-const sseClients = new Set();
+const sseClients = new Set(); // each: { res, family }
 
 function broadcastEvent(type, payload) {
   const data = JSON.stringify({ type, payload, timestamp: new Date().toISOString() });
   for (const client of sseClients) {
+    if (client.family !== currentFamily()) continue;
     try {
       client.res.write(`data: ${data}\n\n`);
     } catch (e) {
@@ -67,7 +86,8 @@ app.get('/api/events', (req, res) => {
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
 
-  const client = { id: Date.now(), res };
+  const client = { id: Date.now(), res, family: currentFamily() };
+  if (!client.family) return res.status(401).end();
   sseClients.add(client);
 
   // Send initial ping
@@ -210,7 +230,7 @@ app.get('/api/stats', async (req, res) => {
 
 async function createKid(name, avatar, color) {
   const result = await run(`INSERT INTO kids (name, avatar, color, stars) VALUES (?, ?, ?, 0)`,
-    [name, avatar || 'assets/popo_mascot.png', color || '#70459e']);
+    [name, avatar || 'bear', color || '#70459e']);
   const kidId = result.lastID;
   for (const item of DEFAULT_ROOM_ITEMS) {
     const isUnlocked = item.item_key === 'lava_lamp' ? 1 : 0;
@@ -394,18 +414,18 @@ app.post('/api/chores', async (req, res) => {
       choreId = resIns.lastID;
 
       const stepsToInsert = Array.isArray(custom_steps) && custom_steps.length > 0 ? custom_steps : [
-        { step_num: 1, text: 'Look around and pick one thing to put away.', popo_hint: 'Popo spots the first item!', pose: 'assets/popo_idea.png', low_battery_keep: 1 },
-        { step_num: 2, text: 'Put your item in its place.', popo_hint: 'Popo carries it home!', pose: 'assets/popo_backpack.png', low_battery_keep: 1 },
-        { step_num: 3, text: 'Clear one small surface.', popo_hint: 'Popo wipes the counter!', pose: 'assets/popo_clipboard.png', low_battery_keep: 0 },
-        { step_num: 4, text: 'Put any rubbish into the bin.', popo_hint: 'Popo bins the wrappers!', pose: 'assets/popo_blocks.png', low_battery_keep: 0 },
-        { step_num: 5, text: 'Check your space and celebrate!', popo_hint: 'Popo does a cosmic dance!', pose: 'assets/popo_celebrate.png', low_battery_keep: 0 }
+        { step_num: 1, text: 'Look around and pick one thing to put away.', popo_hint: 'Popo spots the first item!', pose: 'explaining', low_battery_keep: 1 },
+        { step_num: 2, text: 'Put your item in its place.', popo_hint: 'Popo carries it home!', pose: 'demonstrating', low_battery_keep: 1 },
+        { step_num: 3, text: 'Clear one small surface.', popo_hint: 'Popo wipes the counter!', pose: 'demonstrating', low_battery_keep: 0 },
+        { step_num: 4, text: 'Put any rubbish into the bin.', popo_hint: 'Popo bins the wrappers!', pose: 'demonstrating', low_battery_keep: 0 },
+        { step_num: 5, text: 'Check your space and celebrate!', popo_hint: 'Popo does a cosmic dance!', pose: 'encouraging', low_battery_keep: 0 }
       ];
 
       for (const s of stepsToInsert) {
         await run(`
           INSERT INTO chore_steps (chore_id, step_num, text, popo_hint, pose, low_battery_keep, is_completed)
           VALUES (?, ?, ?, ?, ?, ?, 0)
-        `, [choreId, s.step_num, s.text, s.popo_hint || 'Popo is cheering for you!', s.pose || 'assets/popo_mascot.png', s.low_battery_keep ? 1 : 0]);
+        `, [choreId, s.step_num, s.text, s.popo_hint || 'Popo is cheering for you!', s.pose || 'demonstrating', s.low_battery_keep ? 1 : 0]);
       }
     }
 
@@ -476,7 +496,7 @@ app.post('/api/chores/:id/submit-proof', upload.single('photo'), async (req, res
     }
 
     if (!photoUrl) {
-      photoUrl = 'assets/popo_celebrate.png'; // Fallback
+      photoUrl = 'encouraging'; // Fallback
     }
 
     // Mark all steps completed and update chore status to 'pending_approval'
@@ -876,7 +896,8 @@ app.post('/api/pairing/generate', async (req, res) => {
       created_at: Date.now(),
       expires_at: expiresAt,
       used: false,
-      status: 'pending'
+      status: 'pending',
+      family: currentFamily()
     });
 
     res.json({
@@ -947,30 +968,55 @@ app.post('/api/pairing/claim', async (req, res) => {
     data.used = true;
     data.status = 'claimed';
 
-    const kid = await get('SELECT * FROM kids WHERE id = ?', [data.kid_id]);
+    const kid = await inFamily(data.family, () => get('SELECT * FROM kids WHERE id = ?', [data.kid_id]));
     if (!kid) return res.status(404).json({ error: 'Cadet record not found' });
 
     // Broadcast SSE to parent phone so parent screen updates live instantly
-    broadcastEvent('cadet_paired', {
+    inFamily(data.family, () => broadcastEvent('cadet_paired', {
       kid_id: kid.id,
       kid_name: kid.name,
       token,
       message: `Cadet ${kid.name} paired device successfully!`
-    });
+    }));
 
     res.json({
       success: true,
+      family: await families.keyOf(data.family),
+      main: data.family === 'main',
       cadet: {
         id: kid.id,
         name: kid.name,
         stars: kid.stars || 10,
-        avatar: kid.avatar || 'assets/popo_mascot.png',
+        avatar: kid.avatar || 'bear',
         color: kid.color || '#6B5BFF'
       }
     });
   } catch (err) {
     console.error('Failed to claim pairing token', err);
     res.status(500).json({ error: 'Failed to claim pairing token' });
+  }
+});
+
+// Website feedback form (candostar.com/ui): sent by email to the team, using the same SMTP settings.
+const FEEDBACK_TO = process.env.FEEDBACK_TO || 'official.candoapp@gmail.com';
+const feedbackHits = new Map();
+app.post('/api/feedback', async (req, res) => {
+  try {
+    const b = req.body || {};
+    if (b.website) return res.json({ success: true }); // hidden trap field: only bots fill it in
+    const ip = req.get('cf-connecting-ip') || req.ip, now = Date.now();
+    const recent = (feedbackHits.get(ip) || []).filter(t => t > now - 3600e3);
+    if (recent.length >= 5) return res.status(429).json({ error: 'Too many messages. Please try again later.' });
+    const name = String(b.name || '').trim().slice(0, 80), email = String(b.email || '').trim().slice(0, 200), message = String(b.message || '').trim().slice(0, 4000);
+    if (!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]{2,}$/.test(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+    if (!message) return res.status(400).json({ error: 'Write a message first.' });
+    if (!require('./mailer').configured()) return res.status(503).json({ error: 'Sending is not available right now.' });
+    recent.push(now); feedbackHits.set(ip, recent);
+    await require('./mailer').send(FEEDBACK_TO, 'CanDo! website feedback', `Name: ${name || '(not given)'}\nEmail: ${email}\n\n${message}`, email);
+    res.json({ success: true });
+  } catch (err) {
+    console.warn('[feedback] send failed:', err.message);
+    res.status(502).json({ error: 'Could not send right now.' });
   }
 });
 
@@ -985,9 +1031,17 @@ app.use((req, res) => {
 });
 
 // Initialize database and start listening
-initDb().then(v2.migrate).then(accounts.migrate).then(() => {
-  schedule.start({ getPrefs: v2.getPrefs, localDate: v2.localDate, broadcast: broadcastEvent });
-  const purge = () => v2.purgeOldProofs().catch(err => console.warn('[privacy] cleanup failed:', err.message));
+// Creates (or updates) the tables of one family's database.
+const setupFamily = async () => { await initDb(); await v2.migrate(); await accounts.migrate(); };
+const eachFamily = async fn => { for (const id of await families.ids()) await inFamily(id, fn).catch(err => console.warn('[family]', id, err.message)); };
+
+inFamily('main', setupFamily).then(async () => {
+  const main = await inFamily('main', accounts.getAccount);
+  await families.init(setupFamily, main?.email);
+  for (const id of await families.ids()) await families.open(id);
+}).then(() => {
+  schedule.start({ getPrefs: v2.getPrefs, localDate: v2.localDate, broadcast: broadcastEvent, eachFamily });
+  const purge = () => eachFamily(v2.purgeOldProofs);
   purge();
   setInterval(purge, 60 * 60 * 1000);
   // Listen on all network interfaces so phones/tablets on the same Wi-Fi can connect

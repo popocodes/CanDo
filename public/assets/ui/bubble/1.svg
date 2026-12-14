@@ -1,0 +1,13 @@
+<svg width="86" height="86" viewBox="0 0 86 86" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M43.0001 83.4181C65.3234 83.4181 83.4201 65.3215 83.4201 42.9981C83.4201 20.6748 65.3234 2.57812 43.0001 2.57812C20.6767 2.57812 2.58008 20.6748 2.58008 42.9981C2.58008 65.3215 20.6767 83.4181 43.0001 83.4181Z" fill="url(#paint0_radial_1343_12763)" stroke-width="1.72" stroke="white" stroke-opacity="0.7"/>
+<path opacity="0.85" d="M32.6797 29.1774C38.8496 25.6152 42.3112 20.0598 40.4114 16.7692C38.5115 13.4785 31.9696 13.6987 25.7997 17.2609C19.6297 20.8232 16.1681 26.3785 18.0679 29.6692C19.9678 32.9598 26.5097 32.7397 32.6797 29.1774Z" fill="white"/>
+<path opacity="0.7" d="M58.4797 66.2211C60.8545 66.2211 62.7797 64.2959 62.7797 61.9211C62.7797 59.5463 60.8545 57.6211 58.4797 57.6211C56.1049 57.6211 54.1797 59.5463 54.1797 61.9211C54.1797 64.2959 56.1049 66.2211 58.4797 66.2211Z" fill="white"/>
+<path opacity="0.7" d="M60.2002 25.8008C63.6402 28.0941 65.9335 31.5341 67.0802 36.1208" stroke-width="2.58" stroke-linecap="round" stroke="white"/>
+<defs>
+<radialGradient id="paint0_radial_1343_12763" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(43.0001 42.9981) scale(40.42)">
+<stop stop-color="white" stop-opacity="0.18"/>
+<stop offset="0.7" stop-color="#FF9EC0" stop-opacity="0.55"/>
+<stop offset="1" stop-color="#FF5C93" stop-opacity="0.95"/>
+</radialGradient>
+</defs>
+</svg>

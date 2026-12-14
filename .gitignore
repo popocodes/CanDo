@@ -21,3 +21,13 @@ cando.db.bak-*
 # Generated Android web bundle
 www/
 *.bak-*
+
+# Firebase / push keys (private)
+android/app/google-services.json
+*service-account*.json
+families/
+families.db*
+
+# Private documents and personal photos
+*FYP1 RESEARCH GUIDELINES*.pdf
+photo_*_y.jpg

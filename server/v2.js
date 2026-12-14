@@ -2,9 +2,9 @@
 // Parent actions need the parent PIN (x-parent-pin header), which the app sends once unlocked.
 const fs = require('fs');
 const path = require('path');
-const { run, get, all } = require('./db');
+const { run, get, all, currentFamily } = require('./db');
 const ntfy = require('./ntfy');
-const { DESIGN_ROOMS, WARDROBE } = require('./designRooms');
+const { DESIGN_ROOMS, WARDROBE, FREE_WEAR, FREE_DECOR } = require('./designRooms');
 const { DEFAULT_ROOM_ITEMS } = require('./choreTemplates');
 const { HttpError, makeRoute } = require('./http');
 const billing = require('./billing');
@@ -13,7 +13,7 @@ const DEFAULT_PREFS = {
   general: { language: 'en' },
   alerts: { proof: true, sos: true, perk: true, summary: false },
   privacy: { deletePhotos: true, hideNames: false },
-  cadet: { narration: true, calmMotion: false, reminders: true, shortOnly: false },
+  cadet: { narration: true, music: true, calmMotion: false, reminders: true, shortOnly: false },
   rooms: {} // roomId: false hides a room from mission planning
 };
 
@@ -24,12 +24,14 @@ async function addColumn(table, name, type) {
 
 // Additive only: existing data is never rewritten or removed.
 async function migrate() {
+  await require('./push').migrate();
   await addColumn('kids', 'age', 'INTEGER');
   await addColumn('kids', 'look', 'TEXT');
   await addColumn('chores', 'scheduled_date', 'TEXT');
   await addColumn('chores', 'scheduled_time', 'TEXT');
   await addColumn('chores', 'repeat_days', 'TEXT');
   await addColumn('chores', 'is_paused', 'INTEGER DEFAULT 0');
+  await addColumn('chores', 'location_photo', 'TEXT'); // the parent's photo of where the chore happens
   await addColumn('chores', 'redo_count', 'INTEGER DEFAULT 0');
   await addColumn('chores', 'is_early', 'INTEGER DEFAULT 0');
   await addColumn('chores', 'verified_together', 'INTEGER DEFAULT 0');
@@ -83,10 +85,11 @@ const localDate = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() 
 const DAY_CODES = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 // Repeating routines: when today is a repeat day, copy the finished mission as a fresh one.
-let repeating = null;
+const repeating = new Map(); // family -> running job
 function ensureRepeats() {
-  if (!repeating) repeating = createRepeats().finally(() => { repeating = null; });
-  return repeating;
+  const id = currentFamily();
+  if (!repeating.has(id)) repeating.set(id, createRepeats().finally(() => repeating.delete(id)));
+  return repeating.get(id);
 }
 async function createRepeats() {
   const today = localDate();
@@ -95,8 +98,8 @@ async function createRepeats() {
     (SELECT MAX(id) FROM chores WHERE scheduled_date IS NOT NULL GROUP BY kid_id, room_template_id)`);
   for (const m of latest) {
     if (m.status !== 'completed' || m.scheduled_date >= today || !String(m.repeat_days || '').split(',').includes(day)) continue;
-    const r = await run(`INSERT INTO chores (kid_id, room_template_id, room_name, title, stars_reward, status, scheduled_date, scheduled_time, repeat_days)
-      SELECT kid_id, room_template_id, room_name, title, (SELECT COUNT(DISTINCT quest_num) FROM chore_steps WHERE chore_id = ?), 'assigned', ?, scheduled_time, repeat_days
+    const r = await run(`INSERT INTO chores (kid_id, room_template_id, room_name, title, stars_reward, status, scheduled_date, scheduled_time, repeat_days, location_photo)
+      SELECT kid_id, room_template_id, room_name, title, (SELECT COUNT(DISTINCT quest_num) FROM chore_steps WHERE chore_id = ?), 'assigned', ?, scheduled_time, repeat_days, location_photo
       FROM chores WHERE id = ?`, [m.id, today, m.id]);
     await run(`INSERT INTO chore_steps (chore_id, step_num, text, popo_hint, pose, quest_num, quest_title)
       SELECT ?, step_num, text, popo_hint, pose, quest_num, quest_title FROM chore_steps WHERE chore_id = ?`, [r.lastID, m.id]);
@@ -140,8 +143,11 @@ function register(app, { broadcastEvent, requirePin }) {
   };
 
   route('get', '/state', async () => {
+    // Nobody is signed in yet (a fresh install): an empty app, with no one's data in it.
+    if (!currentFamily()) return { pinSet: false, today: localDate(), kids: [], missions: [], perks: [], requests: [], alerts: [], prefs: DEFAULT_PREFS, rooms: DESIGN_ROOMS, wardrobe: WARDROBE, billing: { paywall: true, ready: false, subscribed: false, freeRooms: ['bedroom'] }, signedOut: true };
     await ensureRepeats();
     for (const k of await all(`SELECT id FROM kids`)) await addDecorations(k.id);
+    await run(`UPDATE room_decorations SET is_unlocked = 1, is_placed = 0 WHERE item_key = ? AND is_unlocked = 0`, [FREE_DECOR]);
     const [kids, owned, chores, steps, perks, requests, alerts, prefs, done, pin] = await Promise.all([
       all(`SELECT * FROM kids ORDER BY id`),
       all(`SELECT * FROM wardrobe_items`),
@@ -156,9 +162,9 @@ function register(app, { broadcastEvent, requirePin }) {
     ]);
     const decor = await all(`SELECT * FROM room_decorations ORDER BY star_cost`);
     for (const k of kids) {
-      k.decor = decor.filter(d => d.kid_id === k.id);
+      k.decor = decor.filter(d => d.kid_id === k.id).map(d => ({ ...d, free: d.item_key === FREE_DECOR }));
       k.look = json(k.look, {});
-      k.owned = owned.filter(o => o.kid_id === k.id).map(o => o.item_key);
+      k.owned = [...new Set([...FREE_WEAR, ...owned.filter(o => o.kid_id === k.id).map(o => o.item_key)])];
     }
     for (const c of chores) {
       c.steps = steps.filter(s => s.chore_id === c.id);
@@ -209,7 +215,7 @@ function register(app, { broadcastEvent, requirePin }) {
   });
 
   parent('post', '/missions', async (req) => {
-    const { kid_id, room_id, quests, date, time, repeat } = req.body;
+    const { kid_id, room_id, quests, steps, date, time, repeat, location_photo } = req.body;
     const room = DESIGN_ROOMS.find(r => r.id === room_id);
     if (!room) throw new HttpError(400, 'Unknown room');
     if (!(await billing.canUseRoom(room.id))) throw new HttpError(402, 'This room needs Family Plus');
@@ -217,14 +223,30 @@ function register(app, { broadcastEvent, requirePin }) {
     if (!(await get(`SELECT id FROM kids WHERE id = ?`, [kid_id]))) throw new HttpError(404, 'Cadet not found');
     const picked = [...new Set(quests || [])].filter(i => room.quests[i]).sort((a, b) => a - b).slice(0, 5);
     if (!picked.length) throw new HttpError(400, 'Pick at least one chore');
-    const r = await run(`INSERT INTO chores (kid_id, room_template_id, room_name, title, stars_reward, status, scheduled_date, scheduled_time, repeat_days)
-      VALUES (?, ?, ?, ?, ?, 'assigned', ?, ?, ?)`,
-      [kid_id, room.id, room.name, room.planet, picked.length, date || null, time || null, (repeat || []).join(',')]);
+    // steps = { questIndex: [stepIndex, ...] }; a quest that is not listed gets all of its steps
+    const chosen = picked.map((index) => {
+      const all = room.quests[index].steps;
+      if (steps?.[index] === undefined) return all;
+      const list = Array.isArray(steps[index]) ? all.filter((_, i) => steps[index].includes(i)) : [];
+      if (!list.length) throw new HttpError(400, 'Pick at least one step in each chosen quest');
+      return list;
+    });
+    // optional photo of the spot ("this is where the chore happens"), shown on the cadet's screen
+    let place = null;
+    const pm = String(location_photo || '').match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+    if (pm) {
+      const file = `place-${Date.now()}-${Math.round(Math.random() * 1e6)}.${pm[1] === 'jpeg' ? 'jpg' : pm[1]}`;
+      fs.writeFileSync(path.join(__dirname, '..', 'public', 'uploads', file), Buffer.from(pm[2], 'base64'));
+      place = `uploads/${file}`;
+    }
+    const r = await run(`INSERT INTO chores (kid_id, room_template_id, room_name, title, stars_reward, status, scheduled_date, scheduled_time, repeat_days, location_photo)
+      VALUES (?, ?, ?, ?, ?, 'assigned', ?, ?, ?, ?)`,
+      [kid_id, room.id, room.name, room.planet, picked.length, date || null, time || null, (repeat || []).join(','), place]);
     let stepNum = 0;
     for (const [qi, index] of picked.entries()) {
       const quest = room.quests[index];
       // "Short missions only" keeps every quest to one step, so a mission is at most 5 steps.
-      for (const [text, hint, pose] of short && quest.steps.length > 1 ? [[`${quest.title}.`, null, quest.steps[0][2]]] : quest.steps) {
+      for (const [text, hint, pose] of short && quest.steps.length > 1 ? [[`${quest.title}.`, null, quest.steps[0][2]]] : chosen[qi]) {
         await run(`INSERT INTO chore_steps (chore_id, step_num, text, popo_hint, pose, quest_num, quest_title) VALUES (?, ?, ?, ?, ?, ?, ?)`,
           [r.lastID, ++stepNum, text, hint, pose, qi + 1, quest.title]);
       }
@@ -355,6 +377,7 @@ function register(app, { broadcastEvent, requirePin }) {
   route('post', '/wardrobe/:kidId/buy', async (req) => {
     const item = WARDROBE.find(i => i.key === req.body.item);
     if (!item) throw new HttpError(404, 'Unknown item');
+    if (item.free) throw new HttpError(409, 'Already yours');
     const added = await run(`INSERT OR IGNORE INTO wardrobe_items (kid_id, item_key) VALUES (?, ?)`, [req.params.kidId, item.key]);
     if (!added.changes) throw new HttpError(409, 'Already yours');
     const paid = await run(`UPDATE kids SET stars = stars - ? WHERE id = ? AND stars >= ?`, [item.cost, req.params.kidId, item.cost]);
@@ -365,12 +388,29 @@ function register(app, { broadcastEvent, requirePin }) {
     changed('wardrobe_changed');
   });
   route('put', '/wardrobe/:kidId/look', async (req) => {
-    const owned = (await all(`SELECT item_key FROM wardrobe_items WHERE kid_id = ?`, [req.params.kidId])).map(r => r.item_key);
+    const owned = [...FREE_WEAR, ...(await all(`SELECT item_key FROM wardrobe_items WHERE kid_id = ?`, [req.params.kidId])).map(r => r.item_key)];
     const look = {};
     for (const slot of ['wear', 'backdrop']) if (owned.includes(req.body[slot])) look[slot] = req.body[slot];
     await run(`UPDATE kids SET look = ? WHERE id = ?`, [JSON.stringify(look), req.params.kidId]);
     changed('wardrobe_changed');
   });
+
+  // Show or put away something already in the Space Base.
+  route('put', '/decorations/:kidId/:key', async (req) => {
+    const r = await run(`UPDATE room_decorations SET is_placed = ? WHERE kid_id = ? AND item_key = ? AND is_unlocked = 1`,
+      [req.body.placed ? 1 : 0, req.params.kidId, req.params.key]);
+    if (!r.changes) throw new HttpError(404, 'That is not in the Space Base yet');
+    changed('wardrobe_changed');
+  });
+
+  // Phones that want Android push notifications (the parent's phone registers after unlocking HQ).
+  route('get', '/push/status', async () => ({ available: require('./push').configured() }));
+  parent('post', '/push/register', async (req) => {
+    const token = String(req.body.token || '');
+    if (token.length < 20 || token.length > 4096) throw new HttpError(400, 'Bad push token');
+    await require('./push').register(token, 'parent');
+  });
+  parent('post', '/push/unregister', async (req) => { await require('./push').unregister(String(req.body.token || '')); });
 
   parent('put', '/prefs', async (req) => {
     const prefs = await getPrefs();

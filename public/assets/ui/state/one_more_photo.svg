@@ -1,0 +1,24 @@
+<svg width="108" height="108" viewBox="0 0 108 108" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_1343_13859)">
+<rect x="14" y="8" width="80" height="80" rx="40" fill="white"/>
+<rect x="15.5" y="9.5" width="77" height="77" rx="38.5" stroke="#C9BAF0" stroke-width="3"/>
+<path d="M45.4062 36.2812L48.5312 30.8125H59.4688L62.5938 36.2812" fill="#70459E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#70459E"/>
+<path d="M64.1562 36.2812H40.7188C36.8355 36.2812 33.6875 39.4292 33.6875 43.3125V55.8125C33.6875 59.6958 36.8355 62.8438 40.7188 62.8438H64.1562C68.0395 62.8438 71.1875 59.6958 71.1875 55.8125V43.3125C71.1875 39.4292 68.0395 36.2812 64.1562 36.2812Z" fill="#EDE5FC" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="#70459E"/>
+<path d="M52.4375 57.375C56.7522 57.375 60.25 53.8772 60.25 49.5625C60.25 45.2478 56.7522 41.75 52.4375 41.75C48.1228 41.75 44.625 45.2478 44.625 49.5625C44.625 53.8772 48.1228 57.375 52.4375 57.375Z" fill="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke="#70459E"/>
+<path d="M52.4375 52.6875C54.1634 52.6875 55.5625 51.2884 55.5625 49.5625C55.5625 47.8366 54.1634 46.4375 52.4375 46.4375C50.7116 46.4375 49.3125 47.8366 49.3125 49.5625C49.3125 51.2884 50.7116 52.6875 52.4375 52.6875Z" fill="#FFB644"/>
+<path d="M66.5 69.0938C72.1091 69.0938 76.6562 64.5466 76.6562 58.9375C76.6562 53.3284 72.1091 48.7812 66.5 48.7812C60.8909 48.7812 56.3438 53.3284 56.3438 58.9375C56.3438 64.5466 60.8909 69.0938 66.5 69.0938Z" fill="#FFB644" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M70.0156 56.983C69.4704 56.1461 68.6508 55.5252 67.6975 55.2271C66.7441 54.929 65.7168 54.9723 64.792 55.3496C63.8671 55.7269 63.1026 56.4146 62.6299 57.2944C62.1572 58.1743 62.0057 59.1914 62.2016 60.1708C62.3975 61.1502 62.9285 62.0308 63.7033 62.6612C64.478 63.2916 65.4482 63.6323 66.447 63.6249C67.4458 63.6175 68.4108 63.2623 69.1761 62.6205C69.9414 61.9786 70.4593 61.0903 70.6405 60.108" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+<path d="M70.875 54.25V57.6875H67.4375" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
+</g>
+<defs>
+<filter id="filter0_d_1343_13859" x="0" y="0" width="108" height="108" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="6"/>
+<feGaussianBlur stdDeviation="7"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0.439216 0 0 0 0 0.270588 0 0 0 0 0.619608 0 0 0 0.22 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_1343_13859"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_1343_13859" result="shape"/>
+</filter>
+</defs>
+</svg>

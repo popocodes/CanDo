@@ -39,20 +39,23 @@ const DESIGN_ROOMS = [
   { id: 'play_area', name: 'Shared Room', planet: 'Planet Playroom', quests: list('Spot one toy', 'Scoop it up', 'Take it home', 'Tuck it away', 'Roll up the play mat') }
 ];
 
-// Wardrobe prices from screens 6.0 - 6.2
+// Wardrobe prices from screens 6.0 - 6.2. One item in each tab is free for every cadet.
 const WARDROBE = [
-  { key: 'star_cap', name: 'Star Cap', tab: 'hats', cost: 10 },
+  { key: 'star_cap', name: 'Star Cap', tab: 'hats', cost: 0, free: true },
   { key: 'astro_helmet', name: 'Astro Helmet', tab: 'hats', cost: 20 },
   { key: 'crown', name: 'Crown', tab: 'hats', cost: 150 },
   { key: 'moon_beanie', name: 'Moon Beanie', tab: 'hats', cost: 30 },
   { key: 'star_shades', name: 'Star Shades', tab: 'gear', cost: 15 },
   { key: 'space_goggles', name: 'Space Goggles', tab: 'gear', cost: 25 },
   { key: 'hero_cape', name: 'Hero Cape', tab: 'gear', cost: 35 },
-  { key: 'bow_tie', name: 'Bow Tie', tab: 'gear', cost: 12 },
-  { key: 'cosmic_glow', name: 'Cosmic Glow', tab: 'backdrops', cost: 5 },
+  { key: 'bow_tie', name: 'Bow Tie', tab: 'gear', cost: 0, free: true },
+  { key: 'cosmic_glow', name: 'Cosmic Glow', tab: 'backdrops', cost: 0, free: true },
   { key: 'moon_mint', name: 'Moon Mint', tab: 'backdrops', cost: 10 },
   { key: 'sunny_planet', name: 'Sunny Planet', tab: 'backdrops', cost: 20 },
   { key: 'pink_nebula', name: 'Pink Nebula', tab: 'backdrops', cost: 25 }
 ];
 
-module.exports = { DESIGN_ROOMS, WARDROBE };
+const FREE_WEAR = WARDROBE.filter(i => i.free).map(i => i.key);
+const FREE_DECOR = 'lava_lamp'; // the free one on the Base tab
+
+module.exports = { DESIGN_ROOMS, WARDROBE, FREE_WEAR, FREE_DECOR };

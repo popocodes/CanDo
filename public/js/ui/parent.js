@@ -2,11 +2,12 @@
 (() => {
 'use strict';
 const C = window.CanDo;
-const { S, esc, api, screen, go, modal, closeModal, toast, icon, art, popo, roomImg, avatar, btn, to, link, top, stepper, item, ico, goAttr, toggle, field, val, note, stateCard } = C;
+const { S, esc, api, screen, go, modal, closeModal, toast, icon, art, pic, popo, popoBadge, roomImg, avatar, btn, to, link, top, stepper, item, ico, goAttr, toggle, field, val, note, stateCard } = C;
 
 const NAV = [['home', 'Home', 'p.home'], ['flag', 'Routines', 'p.routines'], ['inbox', 'Inbox', 'p.inbox'], ['bag', 'Shop', 'p.shop'], ['gear', 'Settings', 'p.settings']];
 const nav = on => `<nav class="nav" aria-label="Parent">${NAV.map(([ic, label, name]) => `<button type="button" class="${on === name ? 'on' : ''}" data-act="go" data-to="${name}" aria-label="${label}">${icon(ic)}<span>${label}</span></button>`).join('')}</nav>`;
 const page = ({ head = '', body, foot = '', tab }) => `<div class="scroll">${head}${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}${tab ? nav(tab) : ''}`;
+C.parentNav = nav;
 const title = (h, sub) => `<div><h1>${h}</h1>${sub ? `<p class="sub">${sub}</p>` : ''}</div>`;
 const act = async (url, opts) => { await api(url, opts); await C.load(); };
 const kidsList = () => S.data.kids;
@@ -17,7 +18,8 @@ const kidName = id => esc(C.kid(id)?.name || 'Cadet');
 
 // ---------- splash & role ----------
 screen('splash', () => ({
-  html: `<div class="scroll center"><div class="grow"></div><img src="${art('brand/full')}" alt="CanDo! Complete tasks. Earn stars. Achieve more." style="width:230px"><div class="grow"></div><span class="starpill small">● ● ● Launching…</span></div>`,
+  cls: 'splash no-clouds',
+  html: `<div class="scroll center"><div class="grow"></div><img class="splash-logo" src="${art('brand/full')}" alt="CanDo! Complete tasks. Earn stars. Achieve more." style="width:230px"><span class="twinkle" aria-hidden="true"><i>✦</i><i>★</i><i>✦</i><i>★</i><i>✦</i></span><div class="grow"></div><span class="starpill small launching"><b>●</b><b>●</b><b>●</b> Launching…</span></div>`,
   mount() {
     const started = Date.now();
     let gone = false;
@@ -32,22 +34,29 @@ screen('splash', () => ({
 }));
 
 screen('role', () => {
-  S.pin = null; // leaving parent mode always locks it again
+  S.pin = null; S.tmp = {}; // leaving parent mode always locks it again
   return {
     html: page({ body: `${top()}<div class="center"><h1>Who’s using CanDo!?</h1><p class="sub">Pick your role. You can switch later.</p></div>
       <div class="pair">
-        <button type="button" class="role" data-act="commander"><img src="${art('roles/commander')}" alt=""><b>Commander</b><span class="small">Parent · Mission Control</span></button>
-        <button type="button" class="role" data-act="cadet"><img src="${art('roles/cadet')}" alt=""><b>Cadet</b><span class="small">Kid · Spaceship Hub</span></button>
+        <button type="button" class="role" data-act="commander"><img src="${art('roles/commander.svg')}" alt=""><b>Commander</b><span class="small">Parent · Mission Control</span></button>
+        <button type="button" class="role" data-act="cadet"><img src="${art('roles/cadet.svg')}" alt=""><b>Cadet</b><span class="small">Kid · Spaceship Hub</span></button>
       </div>${popo('welcome-wave', 'lg')}` }),
     on: {
-      commander: () => go(S.data.pinSet ? 'p.pin' : 'a.gateway'),
-      cadet: () => { C.store.set('cando_role', 'kid'); go(C.kid() ? 'c.home' : 'c.login'); }
+      // New family: sign up. Logged out: log in with email, then PIN. Still logged in: just the PIN.
+      commander: async () => {
+        // offline: a phone that already unlocked HQ once can go straight to the PIN (checked on the phone)
+        const a = await api('/api/v2/auth/status').catch(e => { if (e.offline && S.data.pinSet && localStorage.getItem('cando_pin_hash')) return { hasAccount: true, offline: true }; throw e; });
+        if (a.offline) return go('p.pin');
+        if (!a.hasAccount) return go('a.signup');
+        go(C.store.get('cando_signed_in') === '1' && S.data.pinSet ? 'p.pin' : 'a.login');
+      },
+      cadet: () => { C.voice('splash'); C.store.set('cando_role', 'kid'); go(C.kid() ? 'c.home' : 'c.login'); }
     }
   };
 });
 
 screen('offline', () => ({
-  html: page({ body: `<div class="grow"></div>${stateCard({ pose: 'sleeping', badge: '📡', title: 'You are offline', text: 'CanDo! cannot reach your family server. Check the Wi-Fi and that the server is running.',
+  html: page({ body: `<div class="grow"></div>${stateCard({ pose: 'sleeping', state: 'offline', title: 'You are offline', text: 'CanDo! cannot reach your family server. Check the Wi-Fi and that the server is running.',
     actions: `${C.standalone ? field('globe', 'server', 'Server address, e.g. http://192.168.1.20:3000', C.base()) : ''}${btn('Try again', 'retry')}` })}<div class="grow"></div>` }),
   on: { retry: () => { if (C.standalone) C.store.set('cando_server', val('server').replace(/\/+$/, '') || null); go('splash'); } }
 }));
@@ -63,7 +72,7 @@ function pinScreen({ stepNo, heading, sub, button, onDone, forgot = true }) {
   const press = (d) => { if (pin.length < 4) pin += d; el().querySelector('.error').textContent = ''; paint(); };
   const fail = (msg) => { pin = ''; paint(); el().querySelector('.error').textContent = msg; };
   return {
-    html: `<div class="scroll center">${top({ backTo: 'role' })}${stepNo ? stepper(stepNo, 2) : ''}<div class="grow"></div><div><h1>${heading}</h1><p class="sub">${sub}</p></div>
+    html: `<div class="scroll center">${top({ backTo: 'role' })}${stepNo ? stepper(stepNo, 2) : ''}<div class="grow pin-mascot">${popo('welcome-wave')}</div><div><h1>${heading}</h1><p class="sub">${sub}</p></div>
       <div class="pin-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></div><p class="error" role="alert"></p>
       <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button type="button" data-act="digit" data-d="${n}">${n}</button>`).join('')}<span></span><button type="button" data-act="digit" data-d="0">0</button><button type="button" data-act="erase" aria-label="Delete">⌫</button></div>
       ${forgot ? link('Forgot PIN?', 'forgot') : ''}</div><div class="foot">${btn(button, 'submit', { arrow: true, disabled: true })}</div>`,
@@ -72,6 +81,7 @@ function pinScreen({ stepNo, heading, sub, button, onDone, forgot = true }) {
       erase: () => { pin = pin.slice(0, -1); paint(); },
       submit: async () => { if (pin.length === 4) await onDone(pin, fail); },
       forgot: async () => {
+        if (S.tmp.session) return go('p.pinnew'); // just logged in with email, so a new PIN is allowed
         const a = await api('/api/v2/auth/status');
         if (a.smtp && a.hasAccount) return go('a.pinreset');
         modal(`<h2>Forgot your PIN?</h2><p class="sub">${a.hasAccount ? 'Email is not set up on this server yet.' : 'No parent email is linked.'} Log in with your parent account, or ask whoever looks after the CanDo! server.</p>${a.hasAccount ? btn('Log In', 'login') : ''}${btn('Got it', 'close', { cls: 'white' })}`, { login: () => go('a.login') });
@@ -90,14 +100,16 @@ function pinScreen({ stepNo, heading, sub, button, onDone, forgot = true }) {
 }
 
 screen('p.pin', () => {
-  if (!S.data.pinSet) { go('a.gateway', null, { replace: true }); return null; }
+  if (!S.data.pinSet) { go('role', null, { replace: true }); return null; }
+  // After "Log out" the email is needed again, even through the back button.
+  if (C.store.get('cando_signed_in') === '0' && !S.tmp.session && !S.tmp.pinOnly) { go('a.login', null, { replace: true }); return null; }
   return pinScreen({
     heading: 'Enter your HQ PIN', sub: 'Welcome back, Commander.', button: 'Unlock HQ',
     onDone: async (pin, fail) => {
-      try { await api('/api/settings/verify-pin', { method: 'POST', body: { pin } }); }
-      catch (e) { if (e.status === 401) return fail('That PIN is not right. Try again.'); throw e; }
+      if (!(await C.checkPin(pin))) return fail('That PIN is not right. Try again.');
       S.pin = pin; S.tmp = {}; C.store.set('cando_role', 'parent');
       go('p.home', null, { replace: true });
+      C.autoPush(); // Android: sign this phone up for alerts (asks permission the first time)
     }
   });
 });
@@ -114,32 +126,35 @@ screen('p.pinconfirm', () => {
       if (S.tmp.session) await api('/api/v2/auth/new-pin', { method: 'POST', body: { session: S.tmp.session, pin } });
       else if (S.tmp.currentPin) await api('/api/settings/pin', { method: 'PUT', body: { currentPin: S.tmp.currentPin, newPin: pin } });
       else await api('/api/v2/pin', { method: 'POST', body: { pin } });
-      const changing = !!(S.tmp.currentPin || (S.tmp.session && S.data.pinSet));
+      const changing = !!(S.tmp.currentPin || (S.tmp.session && S.data.pinSet && !S.tmp.created));
+      const returning = !!S.tmp.returning;
       S.pin = pin; S.tmp = {};
       await C.load();
-      if (changing) { go('p.settings', null, { replace: true }); toast('Your PIN is changed.'); } else go('p.tutorial', { n: 1 }, { replace: true });
+      C.store.set('cando_role', 'parent');
+      // The tutorial is only for new Commanders.
+      if (changing) { go(returning ? 'p.home' : 'p.settings', null, { replace: true }); toast('Your PIN is changed.'); } else go('p.tutorial', { n: 1 }, { replace: true });
     }
   });
 });
 
 // ---------- tutorial 1.2a-d ----------
 const TUTORIAL = [
-  ['📋 🚫⏱️', 'Zero-pressure routines', 'Pick up to 5 tiny chores per room. No timers, no countdowns, no pressure.'],
-  ['🛏️ 📷 ✅', 'Photo proof', 'After the last step, your cadet snaps a photo. You check it before stars are released.'],
-  ['🎟️ 🗝️', 'The Commander’s Key', 'Rewards are claimed with your tap. Only you can burn the ticket.'],
-  ['👤 ▦ 🚀', 'You’re ready, Commander', 'Add your first cadet and link their device in one quick scan.']
+  ['Zero-pressure routines', 'Pick up to 5 tiny chores per room. No timers, no countdowns, no pressure.'],
+  ['Photo proof', 'After the last step, your cadet snaps a photo. You check it before stars are released.'],
+  ['The Commander’s Key', 'Rewards are claimed with your tap. Only you can burn the ticket.'],
+  ['You’re ready, Commander', 'Add your first cadet and link their device in one quick scan.']
 ];
 screen('p.tutorial', ({ n = 1 }) => {
   const i = Math.min(4, Math.max(1, +n));
-  const [emoji, h, text] = TUTORIAL[i - 1];
+  const [h, text] = TUTORIAL[i - 1];
   return {
-    html: page({ body: `${top({ right: link('Skip', 'go', 'data-to="p.home"') })}<div class="grow"></div><div class="hero-card" aria-hidden="true">${emoji}</div>${i === 4 ? popo('welcome-wave') : ''}<div class="center"><h1>${h}</h1><p class="sub">${text}</p></div><div class="grow"></div>${stepper(i, 4)}`,
+    html: page({ body: `${top({ right: link('Skip', 'go', 'data-to="p.home"') })}<div class="grow"></div>${pic(`tutorial/${i}`, 'hero-art')}${i === 4 ? popo('welcome-wave') : ''}<div class="center"><h1>${h}</h1><p class="sub">${text}</p></div><div class="grow"></div>${stepper(i, 4)}`,
       foot: i < 4 ? to('Next', 'p.tutorial', { arrow: true }, { n: i + 1 }) : to('Add my first cadet', 'p.addcadet', { arrow: true }) })
   };
 });
 
 // ---------- cadets 1.3 ----------
-const avatarPicker = current => `<div><h3 style="font-size:13px;margin-bottom:8px">Choose an avatar</h3><div class="row" role="radiogroup" aria-label="Avatar">${Object.keys(C.AVATARS).map(a => `<button type="button" role="radio" aria-checked="${a === current}" aria-label="${a}" class="pick ${a === current ? 'on' : ''}" data-act="avatar" data-a="${a}">${avatar(a)}</button>`).join('')}</div></div>`;
+const avatarPicker = current => `<div><h3 style="font-size:13px;margin-bottom:8px">Choose an avatar</h3><div class="row" role="radiogroup" aria-label="Avatar">${C.AVATARS.map(a => `<button type="button" role="radio" aria-checked="${a === current}" aria-label="${a}" class="pick ${a === current ? 'on' : ''}" data-act="avatar" data-a="${a}">${avatar(a)}</button>`).join('')}</div></div>`;
 function pickAvatar(el) {
   S.tmp.avatar = el.dataset.a;
   el.parentElement.querySelectorAll('.pick').forEach(b => { b.classList.toggle('on', b === el); b.setAttribute('aria-checked', b === el); });
@@ -193,7 +208,7 @@ screen('p.pair', ({ kid }) => {
   };
 });
 screen('p.paired', ({ kid }) => ({
-  html: page({ body: `${top()}${stepper(4, 4)}<div class="grow"></div><div class="center"><div style="font-size:64px" aria-hidden="true">✅</div><h1>${kidName(kid)} is paired!</h1><p class="sub">This ship is connected to your family HQ.</p></div>${popo('verified-celebration', 'lg')}<div class="grow"></div>`, foot: to('Continue', 'p.home', { arrow: true }) })
+  html: page({ body: `${top()}${stepper(4, 4)}<div class="grow"></div><div class="center">${pic('icons/done.svg', 'tick-art')}<h1>${kidName(kid)} is paired!</h1><p class="sub">This ship is connected to your family HQ.</p></div>${popo('verified-celebration', 'lg')}<div class="grow"></div>`, foot: to('Continue', 'p.home', { arrow: true }) })
 }));
 
 const todayMissions = kidId => S.data.missions.filter(m => m.kid_id === kidId && (m.scheduled_date === S.data.today || C.OPEN.includes(m.status)));
@@ -254,7 +269,7 @@ screen('p.home', ({ kid }) => {
   const steps = live[0] ? C.quests(live[0]) : [];
   const unread = S.data.alerts.filter(a => !a.is_read).length;
   const header = `${top()}<div class="row dash"><h1 class="grow">Dashboard</h1><button type="button" class="icon-btn ring" data-act="go" data-to="p.notifications" aria-label="Notifications${unread ? `, ${unread} new` : ''}">${icon('bell')}${unread ? '<i style="position:absolute;margin:-16px 0 0 18px;width:10px;height:10px;border-radius:9px;background:var(--pink)"></i>' : ''}</button>${kidsList().slice(0, 3).map(c => `<button type="button" class="pick ${c.id === k?.id ? 'on' : ''}" data-act="go" ${goAttr('p.home', { kid: c.id })} aria-label="${esc(c.name)}">${avatar(c.avatar)}</button>`).join('')}<button type="button" class="icon-btn" style="background:var(--pink-soft)" data-act="go" data-to="p.addcadet" aria-label="Add cadet">${icon('plus')}</button></div>`;
-  const sos = sosAlerts().map(a => `<div class="card" style="background:var(--pink-soft);border-color:var(--pink-soft)"><div class="row">${icon('bell')}<span class="grow"><b>SOS: Cadet Needs Backup</b><br>${esc(a.message)}</span></div>${btn('Approve &amp; Unfreeze Quest', 'unfreeze', { cls: 'pink sm', attrs: `data-id="${a.id}" style="margin-top:10px"` })}</div>`).join('');
+  const sos = sosAlerts().map(a => `<div class="card" style="background:var(--pink-soft);border-color:var(--pink-soft)"><div class="row">${pic('icons/sos.svg', 'sos-ico')}<span class="grow"><b>SOS: Cadet Needs Backup</b><br>${esc(a.message)}</span></div>${btn('Approve &amp; Unfreeze Quest', 'unfreeze', { cls: 'pink sm', attrs: `data-id="${a.id}" style="margin-top:10px"` })}</div>`).join('');
   let body;
   if (!k) body = note('welcome-wave', 'Welcome, Commander', 'Add your first cadet to begin.');
   else if (!live.length) body = `<div class="card"><h3>No mission running yet</h3><p class="sub">Pick a cadet to deploy their first task.</p><div class="list" style="border:0;box-shadow:none;padding:0">${item({ lead: avatar(k.avatar), title: esc(k.name), text: 'Deploy a mission', act: 'go', attrs: goAttr('p.rooms', { kid: k.id }) })}</div></div>${note('star-shop-goal', 'Start with a small mission', 'Pick a cadet, then choose a room.')}`;
@@ -295,27 +310,72 @@ const visibleRooms = () => S.data.rooms.filter(r => S.data.prefs.rooms[r.id] !==
 const locked = id => S.data.billing.paywall && !S.data.billing.subscribed && !S.data.billing.freeRooms.includes(id);
 screen('p.rooms', ({ kid }) => {
   if (kid) S.tmp.planKid = +kid;
+  const anyLocked = visibleRooms().some(r => locked(r.id));
   return {
-    html: page({ tab: 'p.routines', body: `${stepper(1, 3)}${title('Choose a room', 'Pick the planet for the next mission.')}<div class="grid2">${visibleRooms().map(r => `<button type="button" class="room-tile" data-act="room" data-id="${r.id}">${roomImg(r.id, '')}${locked(r.id) ? '🔒 ' : ''}${esc(r.planet)}</button>`).join('')}</div>${link('Change which rooms show', 'go', 'data-to="p.access"')}` }),
-    on: { room: el => { if (locked(el.dataset.id)) return go('a.plans'); S.tmp.plan = { room: el.dataset.id, quests: null }; go('p.chores', { room: el.dataset.id }); } }
+    html: page({ tab: 'p.routines', body: `${stepper(1, 3)}${title('Choose a room', anyLocked ? 'Bedroom is free. Tap a locked room to unlock it.' : 'Pick the planet for the next mission.')}<div class="grid2">${visibleRooms().map(r => `<button type="button" class="room-tile ${locked(r.id) ? 'locked' : ''}" data-act="room" data-id="${r.id}" aria-label="${esc(r.planet)}${locked(r.id) ? ', locked' : ''}">${roomImg(r.id, 'face')}${r.id === 'bedroom' ? '<span class="popo-pick">Popo’s pick</span>' : ''}${locked(r.id) ? pic('icons/lock_badge.svg', 'lock') : ''}${esc(r.planet)}</button>`).join('')}</div>${link('Change which rooms show', 'go', 'data-to="p.access"')}` }),
+    on: { room: el => { if (locked(el.dataset.id)) return go('a.plans'); S.tmp.plan = { room: el.dataset.id, picks: null }; go('p.chores', { room: el.dataset.id }); } }
   };
 });
+
+// plan.picks = { questIndex: [stepIndex, ...] } - only chosen quests have an entry
+const planQuests = plan => Object.keys(plan?.picks || {}).map(Number).sort((a, b) => a - b);
+const planSteps = plan => planQuests(plan).reduce((n, i) => n + plan.picks[i].length, 0);
+const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 screen('p.chores', ({ room }) => {
   const r = C.room(room);
   if (!r) { go('p.rooms', null, { replace: true }); return null; }
-  if (S.tmp.plan?.room !== r.id || !S.tmp.plan.quests) S.tmp.plan = { ...(S.tmp.plan || {}), room: r.id, quests: r.quests.map((_, i) => i).slice(0, 5) };
-  const picked = S.tmp.plan.quests;
+  if (locked(r.id)) { go('a.plans', null, { replace: true }); return null; }
+  if (S.tmp.plan?.room !== r.id || !S.tmp.plan.picks) S.tmp.plan = { ...(S.tmp.plan || {}), room: r.id, picks: {}, open: null };
+  const plan = S.tmp.plan, picks = plan.picks;
   const multi = r.quests.some(q => q.steps.length > 1);
+  const short = S.data.prefs.cadet.shortOnly;
+  const full = () => planQuests(plan).length >= 5;
+  const all = i => r.quests[i].steps.map((_, s) => s);
+  const quest = (q, i) => {
+    const mine = picks[i], expandable = !short && q.steps.length > 1;
+    const state = !mine ? 'false' : mine.length < q.steps.length && !short ? 'mixed' : 'true';
+    return `<div class="quest ${plan.open === i ? 'open' : ''}"><div class="quest-row">
+      <button type="button" class="check" role="checkbox" aria-checked="${state}" aria-label="Choose ${esc(q.title)}" data-act="pick" data-i="${i}">${state === 'mixed' ? '–' : '✓'}</button>
+      <button type="button" class="quest-name" data-act="${expandable ? 'open' : 'pick'}" data-i="${i}" ${expandable ? `aria-expanded="${plan.open === i}"` : ''}><span class="grow">${multi ? `Quest ${i + 1} · ` : ''}${esc(q.title)}</span>${expandable ? `<span class="count"><i class="chev"></i>${mine && mine.length < q.steps.length ? `${mine.length} of ${q.steps.length} steps` : `${q.steps.length} steps`}</span>` : multi ? '' : '<span class="count">+1 <span class="star">★</span></span>'}</button></div>
+      ${expandable && plan.open === i ? `<div class="micro">${q.steps.map((s, n) => `<button type="button" role="checkbox" aria-checked="${!!mine?.includes(n)}" data-act="micro" data-i="${i}" data-s="${n}"><span class="box">✓</span><span>${esc(s[0])}</span></button>`).join('')}</div>` : ''}</div>`;
+  };
+  const chosen = planQuests(plan).length;
+  const redraw = () => C.render({ refresh: true });
+  // Optional photo of the spot, so the cadet sees where the chore happens.
+  const placeCard = () => `<div class="card place"><h3>📍 Where is it?</h3><p class="small">${plan.photo ? 'Your cadet sees this photo with the mission.' : `Add a photo of the ${esc(r.name.toLowerCase())} so your cadet knows where to go. (Optional)`}</p>${plan.photo ? `<img class="place-img" src="${plan.photo}" alt="Photo of the place">` : ''}
+    <div class="pair">${btn(`${pic('icons/camera.svg', 'picon')} Take photo`, 'shoot', { cls: 'white sm' })}${btn(`🖼️ ${plan.photo ? 'Change image' : 'Upload image'}`, 'upload', { cls: 'white sm' })}</div>${plan.photo ? link('Remove photo', 'unphoto') : ''}
+    <input type="file" accept="image/*" capture="environment" hidden data-place="cam"><input type="file" accept="image/*" hidden data-place="up"></div>`;
   return {
-    html: page({ tab: 'p.routines', body: `${top({ backTo: 'p.rooms' })}${stepper(2, 3)}${roomImg(r.id, 'room-art')}<h1>${esc(r.planet)}</h1><div class="chips"><span class="chip">${r.quests.length} ${multi ? 'quests' : 'steps'}</span><span class="chip">No timers</span></div><p class="sub">Pick up to 5 chores for this mission.</p>${r.quests.map((q, i) => `<div><button type="button" class="chore-row" aria-pressed="${picked.includes(i)}" data-act="pick" data-i="${i}"><span class="check">✓</span><span class="grow">${esc(q.title)}</span><span>+1 <span class="star">★</span></span></button>${multi ? `<details style="padding:4px 14px"><summary class="small">${q.steps.length} steps</summary><ol class="small" style="padding:4px 0 0 18px">${q.steps.map(s => `<li>${esc(s[0])}</li>`).join('')}</ol></details>` : ''}</div>`).join('')}`,
-      foot: btn('Next: date &amp; cadet', 'next', { arrow: true, disabled: !picked.length }) }),
+    html: page({ tab: 'p.routines', body: `${top({ backTo: 'p.rooms' })}${stepper(2, 3)}${roomImg(r.id, 'room-art')}<h1>${esc(r.planet)}</h1><div class="chips"><span class="chip">${count(r.quests.length, multi ? 'quest' : 'step')}</span><span class="chip">No timers</span></div><p class="sub">Tap a quest to choose it for your cadet.</p>${short ? '<p class="small">“Short missions only” is on, so each quest is one step. Change it in Settings › Cadet space.</p>' : ''}${placeCard()}${r.quests.map(quest).join('')}`,
+      foot: `${chosen ? `<p class="small" style="text-align:center">${count(chosen, 'quest')} · ${count(short ? chosen : planSteps(plan), 'step')} chosen</p>` : ''}${btn('Next: date &amp; cadet', 'next', { arrow: true, disabled: !chosen })}` }),
+    mount(root) {
+      const onFile = async ev => {
+        const f = ev.target.closest?.('[data-place]')?.files?.[0];
+        if (!f) return;
+        try { plan.photo = await C.pickPhoto(f); redraw(); } catch (e) { toast(e.message); }
+      };
+      root.addEventListener('change', onFile);
+      return () => root.removeEventListener('change', onFile);
+    },
     on: {
+      shoot: () => document.querySelector('[data-place="cam"]').click(),
+      upload: () => document.querySelector('[data-place="up"]').click(),
+      unphoto: () => { plan.photo = null; redraw(); },
       pick: el => {
-        const i = +el.dataset.i, at = picked.indexOf(i);
-        if (at >= 0) picked.splice(at, 1); else picked.push(i);
-        el.setAttribute('aria-pressed', at < 0);
-        document.querySelector('[data-act="next"]').disabled = !picked.length;
+        const i = +el.dataset.i;
+        if (picks[i]) delete picks[i];
+        else if (full()) return toast('Pick up to 5 quests for one mission.');
+        else picks[i] = all(i);
+        redraw();
+      },
+      open: el => { const i = +el.dataset.i; plan.open = plan.open === i ? null : i; redraw(); },
+      micro: el => {
+        const i = +el.dataset.i, s = +el.dataset.s;
+        if (!picks[i]) { if (full()) return toast('Pick up to 5 quests for one mission.'); picks[i] = [s]; }
+        else if (picks[i].includes(s)) { picks[i] = picks[i].filter(x => x !== s); if (!picks[i].length) delete picks[i]; }
+        else picks[i] = [...picks[i], s].sort((a, b) => a - b);
+        redraw();
       },
       next: () => go('p.deploy')
     }
@@ -326,7 +386,7 @@ const DAYS = [['sun', 'S'], ['mon', 'M'], ['tue', 'T'], ['wed', 'W'], ['thu', 'T
 const shift = n => { const d = new Date(); d.setDate(d.getDate() + n); return C.dayKey(d); };
 screen('p.deploy', () => {
   const plan = S.tmp.plan;
-  if (!plan?.quests?.length) { go('p.rooms', null, { replace: true }); return null; }
+  if (!planQuests(plan).length) { go('p.rooms', null, { replace: true }); return null; }
   if (!kidsList().length) { go('p.addcadet', null, { replace: true }); return null; }
   const r = C.room(plan.room);
   plan.date ||= S.data.today;
@@ -334,7 +394,7 @@ screen('p.deploy', () => {
   plan.kid = C.kid(plan.kid || S.tmp.planKid)?.id || kidsList()[0].id;
   const custom = ![S.data.today, shift(1)].includes(plan.date);
   return {
-    html: page({ tab: 'p.routines', body: `${top({ backTo: 'p.rooms' })}${stepper(3, 3)}${title('Deploy mission', 'Pick a date and who gets it. No timers, no deadlines.')}<div class="card row">${roomImg(r.id, 'thumb')}<span><b>${esc(r.planet)}</b><br><span class="sub">${plan.quests.length} chore${plan.quests.length > 1 ? 's' : ''}</span></span></div>
+    html: page({ tab: 'p.routines', body: `${top({ backTo: 'p.rooms' })}${stepper(3, 3)}${title('Deploy mission', 'Pick a date and who gets it. No timers, no deadlines.')}<div class="card row">${roomImg(r.id, 'thumb')}<span><b>${esc(r.planet)}</b><br><span class="sub">${count(planQuests(plan).length, 'quest')} · ${count(S.data.prefs.cadet.shortOnly ? planQuests(plan).length : planSteps(plan), 'step')}${plan.photo ? ' · 📍 place photo' : ''}</span></span></div>
       <h3>Date</h3><div class="opts"><button type="button" class="opt ${plan.date === S.data.today ? 'on' : ''}" data-act="date" data-d="${S.data.today}">Today</button><button type="button" class="opt ${plan.date === shift(1) ? 'on' : ''}" data-act="date" data-d="${shift(1)}">Tomorrow</button><button type="button" class="opt ${custom ? 'on' : ''}" data-act="go" data-to="p.date">${custom ? esc(plan.date) : 'Pick date'}</button></div>
       ${plan.time || plan.repeat.length ? `<p class="small">${esc(plan.time || '')} ${plan.repeat.length ? `· repeats ${plan.repeat.join(', ')}` : ''}</p>` : ''}
       <h3>Assign to</h3><div class="row" style="justify-content:center">${kidsList().map(k => `<button type="button" class="center" data-act="kid" data-id="${k.id}" aria-pressed="${k.id === plan.kid}"><span class="pick ${k.id === plan.kid ? 'on' : ''}" style="display:inline-block">${avatar(k.avatar, 'lg')}</span><br><b>${esc(k.name)}</b></button>`).join('')}</div>`,
@@ -343,7 +403,7 @@ screen('p.deploy', () => {
       date: el => { plan.date = el.dataset.d; C.render({ refresh: true }); },
       kid: el => { plan.kid = +el.dataset.id; C.render({ refresh: true }); },
       deploy: async () => {
-        await act('/api/v2/missions', { method: 'POST', body: { kid_id: plan.kid, room_id: plan.room, quests: plan.quests, date: plan.date, time: plan.time, repeat: plan.repeat } });
+        await act('/api/v2/missions', { method: 'POST', body: { kid_id: plan.kid, room_id: plan.room, quests: planQuests(plan), steps: plan.picks, date: plan.date, time: plan.time, repeat: plan.repeat, location_photo: plan.photo || undefined } });
         S.tmp.dashKid = plan.kid; S.tmp.plan = null;
         go('p.home', { kid: S.tmp.dashKid }); toast('Mission deployed! 🚀');
       }
@@ -395,7 +455,7 @@ screen('p.routines', () => {
     live: true,
     html: list.length
       ? page({ tab: 'p.routines', body: `${top()}${title('Routines', 'Every room and who does it.')}<div class="list">${list.map(m => item({ lead: ico('home'), title: `${esc(m.room_name)} · ${kidName(m.kid_id)}`, text: `${C.quests(m).length} steps · ${repeatLabel(m)}`, act: 'go', attrs: goAttr('p.routine', { id: m.id }) })).join('')}</div><div class="list">${item({ lead: ico('plus'), title: 'Add a routine', text: 'Pick a room to start', act: 'go', attrs: goAttr('p.rooms') })}</div>` })
-      : page({ tab: 'p.routines', body: `<div class="grow"></div>${stateCard({ pose: 'self-check', badge: '📅', title: 'No routines yet', text: 'Add your first room so your cadets can start a mission.', actions: to('Create a routine', 'p.rooms') })}<div class="grow"></div>` })
+      : page({ tab: 'p.routines', body: `<div class="grow"></div>${stateCard({ pose: 'self-check', state: 'no_routines', title: 'No routines yet', text: 'Add your first room so your cadets can start a mission.', actions: to('Create a routine', 'p.rooms') })}<div class="grow"></div>` })
   };
 });
 screen('p.routine', ({ id }) => {
@@ -429,15 +489,17 @@ screen('p.inbox', () => {
         const q = C.quests(m);
         if (m.status === 'needs_fixing') return proofCard(m, 'Sent back · waiting for a new photo', '1 retry used');
         return proofCard(m, m.redo_count ? 'Retry 1 of 1' : m.is_early ? 'Photo proof · sent early' : 'Photo proof', m.is_early ? `Early Submit: ${q.filter(x => x.done).length}/${q.length} Steps` : q.some(x => x.skipped) ? 'A step was skipped' : '');
-      }).join('') + note('mission-radar', 'Check proofs together', 'Open a photo and verify it with your cadet.')
-      : stateCard({ pose: 'verified-celebration', badge: '📥', title: 'All caught up!', text: 'No photos to check right now. Nice work, Commander.', actions: to('Back to dashboard', 'p.home') })}` })
+      }).join('') + note('spaceship-hub', 'Check proofs together', 'Open a photo and verify it with your cadet.')
+      : stateCard({ pose: 'all-clear', state: 'all_caught_up', title: 'All caught up!', text: 'No photos to check right now. Nice work, Commander.', actions: to('Back to dashboard', 'p.home') })}` })
   };
 });
 screen('p.archive', () => {
-  const list = S.data.missions.filter(m => m.status === 'completed').slice(0, 30);
+  // With the 24h privacy setting on, a reviewed proof leaves the archive when its photo is deleted.
+  const fresh = m => !S.data.prefs.privacy.deletePhotos || Date.now() - C.parseDate(m.completed_at) < 864e5;
+  const list = S.data.missions.filter(m => m.status === 'completed' && fresh(m)).slice(0, 30);
   return {
     live: true,
-    html: page({ tab: 'p.inbox', body: `${top()}${title('Archive', 'Resolved proofs, kept for reference.')}${inboxTabs('archive')}${list.map(m => proofCard(m, `${m.verified_together ? 'Verified Together' : 'Verified'} · ${C.ago(m.completed_at)}`, '')).join('') || '<p class="sub">Nothing here yet.</p>'}${S.data.prefs.privacy.deletePhotos ? '<div class="card"><b>🛡️ Privacy first</b><p class="sub">Photos are permanently deleted 24 hours after review.</p></div>' : ''}` })
+    html: page({ tab: 'p.inbox', body: `${top()}${title('Archive', 'Resolved proofs, kept for reference.')}${inboxTabs('archive')}${list.map(m => proofCard(m, `${m.verified_together ? 'Verified Together' : 'Verified'} · ${C.ago(m.completed_at)}`, '')).join('') || '<p class="sub">Nothing here yet.</p>'}${S.data.prefs.privacy.deletePhotos ? '<div class="card"><b>🛡️ Privacy first</b><p class="sub">Photos are permanently deleted 24 hours after review, and their entry leaves this archive.</p></div>' : ''}` })
   };
 });
 screen('p.review', ({ id }) => {
@@ -458,7 +520,7 @@ screen('p.review', ({ id }) => {
       together: () => verify(true),
       fix: async () => {
         await act(`/api/v2/missions/${m.id}/needs-fixing`, { method: 'POST' });
-        modal(`<div style="font-size:52px">↩️</div><h2>Sent back to ${kidName(m.kid_id)}</h2><p class="sub">One more try</p>${btn('Back to Inbox', 'ok')}<p class="small">If it still needs work, you can verify it together.</p>`, { ok: () => { closeModal(); go('p.inbox'); } });
+        modal(`${pic('state/sent_back.svg', 'state-art')}<h2>Sent back to ${kidName(m.kid_id)}</h2><p class="sub">One more try</p>${btn('Back to Inbox', 'ok')}<p class="small">If it still needs work, you can verify it together.</p>`, { ok: () => { closeModal(); go('p.inbox'); } });
       }
     }
   };
@@ -468,7 +530,7 @@ screen('p.review', ({ id }) => {
 const PERK_ICONS = [[/pizza/i, 'pizza'], [/game|ipad|screen/i, 'game_time'], [/ice/i, 'ice_cream'], [/movie/i, 'movie'], [/book|story/i, 'book'], [/bike|ride/i, 'bike']];
 C.perkIcon = p => {
   const hit = PERK_ICONS.find(([re]) => re.test(p.title));
-  return hit ? `<img class="perk-ico" src="${art('perks/' + hit[1])}" alt="">` : `<span class="perk-ico" aria-hidden="true">${esc(p.icon || '🎁')}</span>`;
+  return hit ? `<img class="perk-ico" src="${art(`perks/${hit[1]}.svg`)}" alt="">` : `<span class="perk-ico" aria-hidden="true">${esc(p.icon || '🎁')}</span>`;
 };
 const GOALS = [['1 Day Goal', 5], ['3 Day Goal', 15], ['1 Week Goal', 35]];
 screen('p.shop', () => {
@@ -501,27 +563,37 @@ screen('p.requests', () => {
 const row = (ic, t, text, name, q) => item({ lead: ico(ic), title: t, text, act: 'go', attrs: goAttr(name, q) });
 screen('p.settings', () => ({
   live: true,
-  html: page({ tab: 'p.settings', body: `${top()}${title('Settings', 'Keep your family space safe.')}<div class="list">${row('user', 'Manage cadets', kidsList().map(k => esc(k.name)).join(', ') || 'Add your family', 'p.family')}${row('home', 'Room access', 'Choose which rooms show', 'p.access')}${item({ lead: ico('lock'), title: 'Change Parent PIN', text: 'Keeps settings parent-only', act: 'changepin' })}</div><div class="list">${row('star', 'Cadet space', 'Sound, motion and reminders', 'p.cadetspace')}${row('bell', 'Alerts', 'Choose what pings you', 'p.alerts')}${row('shield', 'Privacy', 'Photos and names', 'p.privacy')}${row('chart', 'Reports', 'How your cadets did this week', 'p.reports')}${row('globe', 'Language', { en: 'English', ms: 'Bahasa Melayu', zh: '中文', ta: 'தமிழ்' }[S.data.prefs.general.language], 'p.language')}${row('help', 'Help', 'Quick answers', 'p.help')}</div><div class="list">${row('mail', 'Parent account', 'Email, password and PIN reset', 'a.account')}${row('star', 'Family Plus', S.data.billing.subscribed ? 'Active' : 'Plans and pricing', 'a.plans')}${C.standalone ? item({ lead: ico('globe'), title: 'Server address', text: esc(C.base()), act: 'server' }) : ''}</div><div class="list">${item({ lead: ico('logout'), title: 'Log out', text: 'Lock Parent HQ on this device', act: 'logout' })}</div>` }),
+  html: page({ tab: 'p.settings', body: `${top()}${title('Settings', 'Keep your family space safe.')}<div class="list">${row('user', 'Manage cadets', kidsList().map(k => esc(k.name)).join(', ') || 'Add your family', 'p.family')}${row('home', 'Room access', 'Choose which rooms show', 'p.access')}${item({ lead: ico('lock'), title: 'Change Parent PIN', text: 'Keeps settings parent-only', act: 'changepin' })}</div><div class="list">${row('star', 'Cadet space', 'Sound, motion and reminders', 'p.cadetspace')}${row('bell', 'Alerts', 'Choose what pings you', 'p.alerts')}${row('shield', 'Privacy', 'Photos and names', 'p.privacy')}${row('chart', 'Reports', 'How your cadets did this week', 'p.reports')}${item({ lead: ico('star'), title: 'Dark mode', text: 'Easier on the eyes at night', end: toggle(C.store.get('cando_dark') === '1', 'dark', 'Dark mode') })}${row('globe', 'Language', { en: 'English', ms: 'Bahasa Melayu', zh: '中文', ta: 'தமிழ்' }[S.data.prefs.general.language], 'p.language')}${row('help', 'Help', 'Quick answers', 'p.help')}</div><div class="list">${row('mail', 'Parent account', 'Email, password and PIN reset', 'a.account')}${row('star', 'Family Plus', S.data.billing.subscribed ? 'Active' : 'Plans and pricing', 'a.plans')}${C.standalone ? item({ lead: ico('globe'), title: 'Server address', text: esc(C.base()), act: 'server' }) : ''}</div><div class="list">${item({ lead: ico('logout'), title: 'Log out', text: 'Lock Parent HQ on this device', act: 'logout' })}</div>` }),
   on: {
     changepin: () => { S.tmp = { currentPin: S.pin }; go('p.pinnew'); },
+    dark: el => { const on = C.store.get('cando_dark') !== '1'; C.store.set('cando_dark', on ? '1' : null); el.setAttribute('aria-checked', on); document.documentElement.classList.toggle('dark', on); },
     server: () => modal(`<h2>Server address</h2>${field('globe', 'server', 'https://…', C.base())}${btn('Save and restart', 'ok')}${link('Cancel', 'close')}`, { ok: () => { C.store.set('cando_server', val('server').replace(/\/+$/, '') || null); location.hash = ''; location.reload(); } }),
-    logout: () => modal(`${popo('welcome-wave', 'sm')}<h2>Log out?</h2><p class="sub">You will need your Parent PIN to come back.</p>${btn('Log out', 'yes')}${btn('Stay logged in', 'close', { cls: 'outline' })}`, { yes: () => { S.pin = null; closeModal(); go('role'); } })
+    logout: () => modal(`${popo('welcome-wave', 'sm')}<h2>Log out?</h2><p class="sub">${C.store.get('cando_signed_in') === '1' ? 'You will need your email and PIN to come back.' : 'You will need your Parent PIN to come back.'}</p>${btn('Log out', 'yes')}${btn('Stay logged in', 'close', { cls: 'outline' })}`, { yes: () => { S.pin = null; if (C.store.get('cando_signed_in') === '1') C.store.set('cando_signed_in', '0'); closeModal(); go('a.login'); } })
   }
 }));
 
 const savePrefs = body => act('/api/v2/prefs', { method: 'PUT', body });
-function prefScreen(group, heading, sub, rows, extra = () => '') {
+function prefScreen(group, heading, sub, rows, extra = () => '', more = {}) {
   return () => ({
     html: page({ tab: 'p.settings', body: `${top({ backTo: 'p.settings', logo: false })}${title(heading, sub)}<div class="list">${rows.map(([key, ic, t, text]) => item({ lead: ico(ic), title: t, text, end: toggle(S.data.prefs[group][key], 'pref', t, `data-k="${key}"`) })).join('')}</div>${extra()}` }),
-    on: { pref: async el => { const on = el.getAttribute('aria-checked') !== 'true'; await savePrefs({ [group]: { [el.dataset.k]: on } }); el.setAttribute('aria-checked', on); document.body.classList.toggle('calm', !!S.data.prefs.cadet.calmMotion); } }
+    on: { ...more, pref: async el => { const on = el.getAttribute('aria-checked') !== 'true'; await savePrefs({ [group]: { [el.dataset.k]: on } }); el.setAttribute('aria-checked', on); document.body.classList.toggle('calm', !!S.data.prefs.cadet.calmMotion); } }
   });
 }
 screen('p.cadetspace', prefScreen('cadet', 'Cadet space', 'Make the app calm and easy.', [
-  ['narration', 'sound', 'Narration voice', 'Popo reads each step aloud'], ['calmMotion', 'star', 'Calm motion', 'Less animation and sparkle'],
+  ['narration', 'sound', 'Popo’s voice', 'Popo’s recorded voice cheers your cadet on'], ['music', 'star', 'Background music', 'Soft music plays in the app'], ['calmMotion', 'star', 'Calm motion', 'Less animation and sparkle'],
   ['reminders', 'calendar', 'Gentle reminders', 'A soft nudge before a mission'], ['shortOnly', 'flag', 'Short missions only', 'Max 5 steps per room']]));
 screen('p.alerts', prefScreen('alerts', 'Alerts', 'Choose what pings your phone (needs phone notifications).', [
   ['proof', 'camera', 'Proof photos', 'When a cadet sends one'], ['sos', 'bell', 'SOS pings', 'When a cadet needs help'], ['perk', 'star', 'Perk requests', 'When a cadet asks for a perk'], ['summary', 'chart', 'Daily summary', 'One note each evening']],
-() => `<div class="list">${row('bell', 'Phone notifications', 'Set up ntfy', 'p.ntfy')}</div>`));
+() => `${C.pushReady() ? `<div class="list">${item({ lead: ico('bell'), title: 'Notifications on this phone', text: 'Pings even when the app is closed', end: toggle(C.store.get('cando_push') !== '0', 'pushtoggle', 'Notifications on this phone') })}</div>` : ''}<div class="list">${row('bell', C.pushReady() ? 'ntfy (iPhone or other phones)' : 'Phone notifications', C.pushReady() ? 'Free app for iPhone, or if you prefer it' : 'Set up ntfy', 'p.ntfy')}</div>`,
+{
+  pushtoggle: async el => {
+    const on = el.getAttribute('aria-checked') !== 'true';
+    if (!on) { await C.disablePush(); el.setAttribute('aria-checked', false); return; }
+    const r = await C.enablePush();
+    const say = { denied: 'Notifications are blocked. Turn them on in Android Settings → Apps → CanDo!', 'server-off': 'The server is not ready for notifications yet. Use ntfy for now.', offline: 'Connect to the internet to turn this on.', unavailable: 'Not available on this phone.' };
+    if (r === 'on') { el.setAttribute('aria-checked', true); toast('Notifications are on for this phone.'); } else toast(say[r] || 'Could not turn on notifications.');
+  }
+}));
 screen('p.privacy', prefScreen('privacy', 'Privacy', 'Keep photos and names safe.', [
   ['deletePhotos', 'camera', 'Delete proofs after 24h', 'Counted from when you verify them'], ['hideNames', 'shield', 'Hide names on lock screen', 'Leaves details out of phone alerts']]));
 
@@ -553,7 +625,7 @@ screen('p.language', () => ({
   on: { lang: async el => { await savePrefs({ general: { language: el.dataset.code } }); location.reload(); } }
 }));
 screen('p.help', () => ({
-  html: page({ tab: 'p.settings', body: `${top({ backTo: 'p.settings', logo: false })}${title('Help', 'Quick answers for Commanders.')}<div class="list">${item({ lead: ico('shield'), title: 'Reset Parent PIN', text: 'Change it in a few taps', act: 'changepin' })}${row('user', 'Add or remove a cadet', 'Manage your family', 'p.family')}${row('star', 'Set up perks', 'Choose rewards for stars', 'p.shop')}${row('camera', 'Check a photo proof', 'Verify a finished mission', 'p.inbox')}</div>${note('mission-radar', 'Still stuck?', 'Ask your cadet. They know the app!')}` }),
+  html: page({ tab: 'p.settings', body: `${top({ backTo: 'p.settings', logo: false })}${title('Help', 'Quick answers for Commanders.')}<div class="list">${item({ lead: ico('shield'), title: 'Reset Parent PIN', text: 'Change it in a few taps', act: 'changepin' })}${row('user', 'Add or remove a cadet', 'Manage your family', 'p.family')}${row('star', 'Set up perks', 'Choose rewards for stars', 'p.shop')}${row('camera', 'Check a photo proof', 'Verify a finished mission', 'p.inbox')}</div>${note('spaceship-hub', 'Still stuck?', 'Ask your cadet. They know the app!')}` }),
   on: { changepin: () => { S.tmp = { currentPin: S.pin }; go('p.pinnew'); } }
 }));
 
@@ -600,7 +672,7 @@ screen('p.notifications', () => {
     live: true,
     html: list.length
       ? page({ tab: 'p.home', body: `${top({ backTo: 'p.home', logo: false, right: link('Clear all', 'clear') })}${title('Notifications', 'Everything from your cadets.')}${group('Today', list.filter(isToday))}${group('Earlier', list.filter(a => !isToday(a)))}` })
-      : page({ tab: 'p.home', body: `${top({ backTo: 'p.home', logo: false })}<div class="grow"></div>${stateCard({ pose: 'day-off', badge: '🔔', title: 'Nothing new', text: 'We will ping you when a cadet needs you.', actions: to('Back to dashboard', 'p.home') })}<div class="grow"></div>` }),
+      : page({ tab: 'p.home', body: `${top({ backTo: 'p.home', logo: false })}<div class="grow"></div>${stateCard({ pose: 'day-off', state: 'nothing_new', title: 'Nothing new', text: 'We will ping you when a cadet needs you.', actions: to('Back to dashboard', 'p.home') })}<div class="grow"></div>` }),
     on: {
       open: async el => { await api(`/api/alerts/${el.dataset.id}/read`, { method: 'PUT' }); await C.load(); go(NOTE_TARGET[el.dataset.type] || 'p.home'); },
       dismiss: async el => { await act(`/api/v2/alerts/${el.dataset.id}`, { method: 'DELETE' }); C.render(); },

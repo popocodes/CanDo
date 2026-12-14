@@ -4,6 +4,12 @@
 'use strict';
 const C = window.CanDo;
 const WORDS = `
+Create a HQ PIN|Cipta PIN HQ|创建总部密码|HQ PIN உருவாக்கு
+Create a 4-digit HQ PIN.|Cipta PIN HQ 4 digit.|请创建 4 位总部密码。|4 இலக்க HQ PIN உருவாக்குங்கள்.
+Use PIN instead|Guna PIN sahaja|改用密码|பதிலாக PIN பயன்படுத்து
+Already have an account? Log In|Sudah ada akaun? Log Masuk|已有账户？登录|ஏற்கனவே கணக்கு உள்ளதா? உள்நுழை
+New here? Create Account|Baharu di sini? Cipta Akaun|新用户？创建账户|புதியவரா? கணக்கு உருவாக்கு
+You will need your email and PIN to come back.|Anda perlukan e-mel dan PIN untuk masuk semula.|再次进入需要电子邮箱和密码。|மீண்டும் வர மின்னஞ்சலும் PIN-உம் தேவை.
 Who’s using CanDo!?|Siapa guna CanDo!?|谁在使用 CanDo!？|CanDo!-ஐ யார் பயன்படுத்துகிறார்?
 Pick your role. You can switch later.|Pilih peranan anda. Boleh tukar kemudian.|选择你的身份，以后可以更换。|உங்கள் பங்கைத் தேர்வு செய்யுங்கள். பிறகு மாற்றலாம்.
 Commander|Komander|指挥官|தளபதி
@@ -13,12 +19,9 @@ Kid · Spaceship Hub|Kanak-kanak · Hab Kapal Angkasa|孩子 · 飞船基地|க
 You are offline|Anda di luar talian|你已离线|நீங்கள் இணைப்பில் இல்லை
 Try again|Cuba lagi|再试一次|மீண்டும் முயலுங்கள்
 CanDo! cannot reach your family server. Check the Wi-Fi and that the server is running.|CanDo! tidak dapat menghubungi pelayan keluarga. Semak Wi-Fi dan pastikan pelayan berjalan.|CanDo! 无法连接家庭服务器。请检查 Wi-Fi 和服务器是否在运行。|CanDo! உங்கள் குடும்பச் சேவையகத்தை அடைய முடியவில்லை. Wi-Fi மற்றும் சேவையகத்தைச் சரிபாருங்கள்.
-Parent sign in|Log masuk ibu bapa|家长登录|பெற்றோர் உள்நுழைவு
-Create an account or log in to manage your family’s missions.|Cipta akaun atau log masuk untuk urus misi keluarga.|创建账户或登录，管理家庭任务。|குடும்பப் பணிகளை நிர்வகிக்க கணக்கு உருவாக்குங்கள் அல்லது உள்நுழையுங்கள்.
 Create Account|Cipta Akaun|创建账户|கணக்கு உருவாக்கு
 Log In|Log Masuk|登录|உள்நுழை
 Use my HQ PIN|Guna PIN HQ saya|使用我的总部密码|என் HQ PIN-ஐப் பயன்படுத்து
-Skip: just use a PIN|Langkau: guna PIN sahaja|跳过：只用密码|தவிர்: PIN மட்டும் பயன்படுத்து
 Set up your Parent HQ in a minute.|Sediakan HQ Ibu Bapa dalam seminit.|一分钟设置家长总部。|ஒரு நிமிடத்தில் பெற்றோர் மையத்தை அமையுங்கள்.
 Email address|Alamat e-mel|电子邮箱|மின்னஞ்சல் முகவரி
 Password|Kata laluan|密码|கடவுச்சொல்
@@ -38,10 +41,6 @@ Back to Log In|Kembali ke Log Masuk|返回登录|உள்நுழைவுக�
 Resend link|Hantar semula pautan|重新发送链接|இணைப்பை மீண்டும் அனுப்பு
 Make it strong so only you can get in.|Buat yang kukuh supaya hanya anda boleh masuk.|设置强密码，只有你能进入。|நீங்கள் மட்டும் நுழைய வலுவானதாக்குங்கள்.
 Save Password|Simpan Kata Laluan|保存密码|கடவுச்சொல்லைச் சேமி
-You’re signed in|Anda sudah log masuk|你已登录|நீங்கள் உள்நுழைந்துள்ளீர்கள்
-Use your HQ PIN, or choose a new one.|Guna PIN HQ atau pilih yang baharu.|使用总部密码，或设置新密码。|HQ PIN-ஐப் பயன்படுத்துங்கள் அல்லது புதியது தேர்வு செய்யுங்கள்.
-Enter my HQ PIN|Masukkan PIN HQ|输入总部密码|HQ PIN-ஐ உள்ளிடு
-Set a new PIN|Tetapkan PIN baharu|设置新密码|புதிய PIN அமை
 Forgot your PIN?|Lupa PIN anda?|忘记密码锁？|PIN மறந்துவிட்டதா?
 Forgot PIN?|Lupa PIN?|忘记密码锁？|PIN மறந்ததா?
 We’ll email a one-time reset code to your account.|Kami akan e-mel kod sekali guna.|我们会向你的账户邮箱发送一次性验证码。|ஒருமுறை குறியீட்டை மின்னஞ்சலில் அனுப்புவோம்.
@@ -226,8 +225,8 @@ Lock Parent HQ on this device|Kunci HQ pada peranti ini|在此设备锁定总部
 Stay logged in|Kekal log masuk|保持登录|உள்நுழைந்தே இரு
 Server address|Alamat pelayan|服务器地址|சேவையக முகவரி
 Make the app calm and easy.|Jadikan aplikasi tenang dan mudah.|让应用更平静简单。|செயலியை அமைதியாகவும் எளிதாகவும் ஆக்குங்கள்.
-Narration voice|Suara cerita|朗读语音|வாசிப்புக் குரல்
-Popo reads each step aloud|Popo baca setiap langkah|Popo 朗读每个步骤|Popo ஒவ்வொரு படியையும் வாசிக்கும்
+Popo’s voice|Suara Popo|Popo 的声音|Popo-வின் குரல்
+Popo’s recorded voice cheers your cadet on|Rakaman suara Popo memberi semangat|Popo 的录音为孩子加油|Popo-வின் பதிவுக் குரல் குழந்தையை ஊக்குவிக்கும்
 Calm motion|Gerakan tenang|减少动画|அமைதியான அசைவு
 Less animation and sparkle|Kurang animasi dan kilauan|更少动画和闪光|குறைவான அசைவும் மினுக்கமும்
 Gentle reminders|Peringatan lembut|温馨提醒|மென்மையான நினைவூட்டல்
@@ -374,14 +373,39 @@ Play Bubble Pop|Main Pecah Buih|玩泡泡游戏|குமிழி விளை�
 No timer. Pop and count!|Tiada pemasa. Pecah dan kira!|不计时，边戳边数！|நேரம் இல்லை. உடைத்து எண்ணு!
 Popped|Dipecahkan|已戳破|உடைத்தவை
 Popo’s Wardrobe|Almari Popo|Popo 的衣橱|Popo-வின் அலமாரி
-🧢 Hats|🧢 Topi|🧢 帽子|🧢 தொப்பிகள்
-👓 Gear|👓 Aksesori|👓 装备|👓 அணிகலன்
-🪐 Backdrops|🪐 Latar|🪐 背景|🪐 பின்னணி
-🏠 Base|🏠 Markas|🏠 基地|🏠 தளம்
+Hats|Topi|帽子|தொப்பிகள்
+Gear|Aksesori|装备|அணிகலன்
+Backdrops|Latar|背景|பின்னணி
+Base|Markas|基地|தளம்
 Wearing|Dipakai|穿戴中|அணிந்துள்ளது
 Yours|Milik anda|已拥有|உன்னுடையது
 In your base|Dalam markas|已在基地|உன் தளத்தில்
 Save look|Simpan gaya|保存造型|தோற்றத்தைச் சேமி
+Bedroom is free. Tap a locked room to unlock it.|Bilik tidur percuma. Ketik bilik berkunci untuk membukanya.|卧室免费。点按上锁的房间即可解锁。|படுக்கையறை இலவசம். பூட்டிய அறையைத் திறக்கத் தட்டுங்கள்.
+Popo’s pick|Pilihan Popo|Popo 推荐|Popo தேர்வு
+Tap a quest to choose it for your cadet.|Ketik misi untuk memilihnya bagi kadet anda.|点按任务，为小队员挑选。|உங்கள் வீரருக்குப் பணியைத் தேர்வு செய்யத் தட்டுங்கள்.
+All steps done|Semua langkah selesai|所有步骤已完成|எல்லா படிகளும் முடிந்தன
+Close camera|Tutup kamera|关闭相机|கேமராவை மூடு
+AR · Popo guide|AR · Panduan Popo|AR · Popo 向导|AR · Popo வழிகாட்டி
+Popo shows the step on your camera|Popo tunjuk langkah pada kamera anda|Popo 在你的相机上示范步骤|Popo உன் கேமராவில் படியைக் காட்டுகிறது
+The camera is off. Popo can still show you.|Kamera dimatikan. Popo masih boleh tunjukkan.|相机已关闭。Popo 仍可以示范给你看。|கேமரா அணைந்துள்ளது. Popo இன்னும் காட்ட முடியும்.
+Getting AR ready…|Menyediakan AR…|正在准备 AR…|AR தயாராகிறது…
+Point the camera at the Popo card|Halakan kamera pada kad Popo|把相机对准 Popo 卡片|கேமராவை Popo அட்டையை நோக்கிக் காட்டு
+Popo is on your card. Move around and look!|Popo ada pada kad anda. Bergerak dan lihat!|Popo 在你的卡片上。移动看看！|Popo உன் அட்டையில் இருக்கிறது. நகர்ந்து பார்!
+This phone cannot track the card. Popo shows it on screen.|Telefon ini tidak dapat menjejak kad. Popo tunjuk pada skrin.|这部手机无法追踪卡片。Popo 在屏幕上示范。|இந்தத் தொலைபேசியால் அட்டையைக் கண்காணிக்க முடியாது. Popo திரையில் காட்டும்.
+Use the Popo card|Guna kad Popo|使用 Popo 卡片|Popo அட்டையைப் பயன்படுத்து
+No card? Show Popo on screen|Tiada kad? Tunjuk Popo pada skrin|没有卡片？在屏幕上显示 Popo|அட்டை இல்லையா? Popo-வைத் திரையில் காட்டு
+The Popo card|Kad Popo|Popo 卡片|Popo அட்டை
+Print it, or show it on another screen. Put it where the step happens, then point the camera at it.|Cetak, atau paparkan pada skrin lain. Letak di tempat langkah berlaku, kemudian halakan kamera.|打印出来，或在另一个屏幕上显示。放在做这一步的地方，再用相机对准。|அச்சிடு, அல்லது வேறு திரையில் காட்டு. படி நடக்கும் இடத்தில் வைத்து, கேமராவைக் காட்டு.
+Photos are permanently deleted 24 hours after review, and their entry leaves this archive.|Foto dipadam selama-lamanya 24 jam selepas semakan, dan rekodnya keluar dari arkib.|照片在审核 24 小时后永久删除，记录也会从存档移除。|சரிபார்த்த 24 மணி நேரத்தில் படங்கள் நிரந்தரமாக நீக்கப்படும்; பதிவும் காப்பகத்திலிருந்து நீங்கும்.
+Hear it again|Dengar lagi|再听一次|மீண்டும் கேள்
+Narration on|Narasi dihidupkan|旁白开|குரல் விளக்கம் இயக்கத்தில்
+Narration off|Narasi dimatikan|旁白关|குரல் விளக்கம் அணைப்பில்
+Finish|Selesai|完成|முடி
+A grown-up turned Popo’s voice off.|Orang dewasa telah mematikan suara Popo.|大人关闭了 Popo 的声音。|பெரியவர் Popo-வின் குரலை அணைத்துள்ளார்.
+Hear Popo|Dengar Popo|听 Popo 说|Popo சொல்வதைக் கேள்
+Got it|Faham|知道了|புரிந்தது
+Free|Percuma|免费|இலவசம்
 Check it out!|Cuba lihat!|看看吧！|பார்!
 Keep looking|Terus lihat|继续看看|மேலும் பார்
 Your stars stay safe until you tap Get it.|Bintang selamat sehingga anda ambil.|点击兑换前星星不会减少。|வாங்கும் வரை நட்சத்திரம் பாதுகாப்பு.

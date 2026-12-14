@@ -1,0 +1,15 @@
+<svg width="56" height="56" viewBox="0 0 56 56" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<mask id="stroke0_1312_12638" fill="white">
+<path d="M40.8801 15.125C40.8801 22.857 35.1135 29.125 28.0001 29.125C20.8867 29.125 15.1201 22.857 15.1201 15.125C15.1201 7.39301 20.8867 1.125 28.0001 1.125C35.1135 1.125 40.8801 7.39301 40.8801 15.125Z"/>
+</mask>
+<ellipse cx="28.0001" cy="15.125" rx="12.88" ry="14" stroke-width="12" stroke="#C84669" mask="url(#stroke0_1312_12638)"/>
+<rect x="6.41992" y="19.3047" width="43.16" height="33.08" rx="8.7" fill="#C84669" stroke-width="5" stroke="#C84669"/>
+<use xlink:href="#stroke1_1312_12638" fill="#FFD159"/>
+<mask id="stroke2_1312_12638" fill="white">
+<use xlink:href="#stroke1_1312_12638"/>
+</mask>
+<path d="M27.9995 26.3203L30.7974 31.9894L37.0536 32.8985L32.5265 37.3112L33.5952 43.5422L27.9995 40.6003L22.4038 43.5422L23.4725 37.3112L18.9454 32.8985L25.2016 31.9894L27.9995 26.3203Z" stroke-width="6" stroke-linejoin="round" stroke="white" mask="url(#stroke2_1312_12638)"/>
+<defs>
+<path id="stroke1_1312_12638" d="M27.9995 26.3203L30.7974 31.9894L37.0536 32.8985L32.5265 37.3112L33.5952 43.5422L27.9995 40.6003L22.4038 43.5422L23.4725 37.3112L18.9454 32.8985L25.2016 31.9894L27.9995 26.3203Z"/>
+</defs>
+</svg>

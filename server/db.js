@@ -1,37 +1,37 @@
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const fs = require('fs');
+const { AsyncLocalStorage } = require('async_hooks');
 const { ROOM_TEMPLATES, DEFAULT_REWARDS, DEFAULT_ROOM_ITEMS } = require('./choreTemplates');
 
+// Every family has its own database file, so one family can never see another's data.
+// 'main' is the original cando.db; new families live in a "families" folder next to it.
 // CANDO_DB lets you test against a copy without touching the real database
 const dbPath = process.env.CANDO_DB || path.join(__dirname, '..', 'cando.db');
-const db = new sqlite3.Database(dbPath);
+const familyDir = path.join(path.dirname(dbPath), 'families');
+const handles = new Map([['main', new sqlite3.Database(dbPath)]]);
+const als = new AsyncLocalStorage();
 
-function run(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.run(sql, params, function (err) {
-      if (err) reject(err);
-      else resolve(this);
-    });
-  });
+function handle(id) {
+  if (!/^[a-z0-9]{1,40}$/.test(id)) throw new Error('Bad family id');
+  if (!handles.has(id)) {
+    fs.mkdirSync(familyDir, { recursive: true });
+    handles.set(id, new sqlite3.Database(path.join(familyDir, `${id}.db`)));
+  }
+  return handles.get(id);
 }
+// Run fn with every run/get/all call going to that family's database (or to none, with id = null).
+const inFamily = (id, fn) => als.run({ id, db: id ? handle(id) : null }, fn);
+const currentFamily = () => als.getStore()?.id || null;
+const current = () => {
+  const db = als.getStore()?.db;
+  if (!db) throw Object.assign(new Error('Log in to continue'), { status: 401, code: 'NO_FAMILY' });
+  return db;
+};
 
-function get(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.get(sql, params, (err, row) => {
-      if (err) reject(err);
-      else resolve(row);
-    });
-  });
-}
-
-function all(sql, params = []) {
-  return new Promise((resolve, reject) => {
-    db.all(sql, params, (err, rows) => {
-      if (err) reject(err);
-      else resolve(rows);
-    });
-  });
-}
+const run = (sql, params = []) => new Promise((resolve, reject) => current().run(sql, params, function (err) { err ? reject(err) : resolve(this); }));
+const get = (sql, params = []) => new Promise((resolve, reject) => current().get(sql, params, (err, row) => err ? reject(err) : resolve(row)));
+const all = (sql, params = []) => new Promise((resolve, reject) => current().all(sql, params, (err, rows) => err ? reject(err) : resolve(rows)));
 
 async function initDb() {
   await run(`
@@ -166,13 +166,14 @@ async function assignTemplateChore(kidId, templateId) {
     await run(`
       INSERT INTO chore_steps (chore_id, step_num, text, popo_hint, pose, low_battery_keep, is_completed)
       VALUES (?, ?, ?, ?, ?, ?, 0)
-    `, [choreId, s.step_num, s.text, s.popo_hint, `assets/${s.pose}`, s.low_battery_keep ? 1 : 0]);
+    `, [choreId, s.step_num, s.text, s.popo_hint, 'demonstrating', s.low_battery_keep ? 1 : 0]);
   }
   return choreId;
 }
 
 module.exports = {
-  db,
+  inFamily,
+  currentFamily,
   run,
   get,
   all,

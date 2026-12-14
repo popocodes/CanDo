@@ -25,6 +25,19 @@
 
         </activity>
 
+        <!-- Popo's floor AR guide (ARCore). Optional: phones without ARCore use the camera guide in the app. -->
+        <activity
+            android:name=".ArActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:theme="@style/Theme.AppCompat.NoActionBar"
+            android:exported="false" />
+        <meta-data android:name="com.google.ar.core" android:value="optional" />
+        <!-- how push notifications from the server look -->
+        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_popo" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/notification_purple" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="cando_alerts" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -36,16 +49,11 @@
         </provider>
     </application>
 
-    <!-- Lets Popo find the phone's text-to-speech engine -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE" />
-        </intent>
-    </queries>
-
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -53,4 +61,5 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
 </manifest>

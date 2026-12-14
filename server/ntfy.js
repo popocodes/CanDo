@@ -85,6 +85,7 @@ async function publish(cfg, { title, message, type = 'test' }) {
 
 /** Fire-and-forget: never throws, never blocks the request. */
 function notifyParent(type, title, message) {
+  require('./push').notifyParent(title, message).catch(err => console.warn('[push] failed:', err.message)); // phones with the app
   getConfig().then(cfg => {
     if (!cfg.enabled || !cfg.topic || !cfg.events.includes(type)) return;
     return publish(cfg, { title, message, type });

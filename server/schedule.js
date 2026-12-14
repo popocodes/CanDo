@@ -37,12 +37,12 @@ async function summary(now, today, prefs) {
   if (account && mailer.configured()) await mailer.send(account.email, 'CanDo! daily summary', text);
 }
 
-function start({ getPrefs, localDate, broadcast }) {
-  const tick = async () => {
+function start({ getPrefs, localDate, broadcast, eachFamily }) {
+  const tick = () => eachFamily(async () => {
     const now = new Date(), prefs = await getPrefs();
     await reminders(now, localDate(now), prefs, broadcast);
     await summary(now, localDate(now), prefs);
-  };
+  });
   const safe = () => tick().catch(err => console.warn('[schedule]', err.message));
   safe();
   setInterval(safe, 60 * 1000);

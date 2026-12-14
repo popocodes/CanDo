@@ -131,6 +131,10 @@ class SoundEngine {
       '25_target_lost': {
         url: '/assets/button sounds/25_error_qr_target_lost_sonar_loop.mp3',
         fallback: () => this.synthBuzzer()
+      },
+      '26_bubble_pop': {
+        url: '/assets/button sounds/26_arcade_bubble_pop.mp3',
+        fallback: () => this.synthPop(600)
       }
     };
 
@@ -758,6 +762,9 @@ class SoundEngine {
   playErrorTargetLost() { return this.playTargetLost(); }
   stopTargetLostLoop() { this.stopSfx('25_target_lost'); }
 
+  // 26 - Arcade Bubble Pop (her recording)
+  playBubblePop() { return this.playSfx('26_bubble_pop'); }
+
   // Generic Error & Success Aliases
   playError() { return this.playNeedsFixing(); }
   playSuccess() { return this.playStarEarned(); }
@@ -1039,36 +1046,10 @@ class SoundEngine {
     } catch (_) {}
   }
 
+  // CanDo! only uses the recorded Popo voice. If a clip cannot play we stay quiet:
+  // the computer (text-to-speech) voice must never stand in for it.
   speak(text, onEnd) {
-    if (!this.synth || !this.speechEnabled || this.muted) {
-      if (typeof onEnd === 'function') onEnd();
-      return;
-    }
-
-    try {
-      this.synth.cancel(); // Stop any pending speech
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 0.95; // ADHD friendly calm cadence
-      utterance.pitch = 1.25; // Friendly, warm cosmic buddy pitch
-      utterance.volume = Math.max(0, Math.min(1, this.voiceVolume * this.masterVolume));
-
-      if (this.speechVoice) {
-        utterance.voice = this.speechVoice;
-      } else {
-        this.updateSpeechVoice();
-        if (this.speechVoice) utterance.voice = this.speechVoice;
-      }
-
-      if (onEnd) {
-        utterance.onend = onEnd;
-        utterance.onerror = onEnd;
-      }
-
-      this.synth.speak(utterance);
-    } catch (e) {
-      console.warn('[SoundEngine] SpeechSynthesis error:', e);
-      if (typeof onEnd === 'function') onEnd();
-    }
+    if (typeof onEnd === 'function') onEnd();
   }
 
   stopSpeech() {

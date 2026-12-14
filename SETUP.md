@@ -77,7 +77,7 @@ Google and Apple buttons appear only when set up, and only in the browser versio
 1. Create a Stripe account and stay in **Test mode** first.
 2. Create a product "Family Plus" with two recurring prices in MYR: RM12.90 monthly and RM99 yearly.
 3. Set `STRIPE_SECRET_KEY` (`sk_test_…`), `STRIPE_PRICE_MONTHLY` and `STRIPE_PRICE_YEARLY` (`price_…`), and `PUBLIC_URL`.
-4. Set `PAYWALL=on` to lock every room except the Bedroom. With `PAYWALL=off` everything is free.
+4. Every room except the Bedroom is locked by default until someone subscribes. To open all rooms (for testing), set `PAYWALL=off`.
 5. Test with card `4242 4242 4242 4242`, any future date and any CVC.
 
 The server asks Stripe for the subscription status about every 6 hours, so no webhook is needed. The prices shown in the app are fixed text: change them in `public/js/ui/extra.js` if yours differ.

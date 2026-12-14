@@ -1,9 +1,9 @@
-// Family Plus subscription through Stripe Checkout. Rooms are only locked when PAYWALL=on.
-const { run, get } = require('./db');
+// Family Plus subscription through Stripe Checkout. Every room except the Bedroom is locked unless PAYWALL=off.
+const { run, get, currentFamily } = require('./db');
 const { HttpError, makeRoute } = require('./http');
 
 const FREE_ROOMS = ['bedroom'];
-const paywall = () => process.env.PAYWALL === 'on';
+const paywall = () => process.env.PAYWALL !== 'off';
 const ready = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY && process.env.PUBLIC_URL);
 
 const read = async key => (await get(`SELECT value FROM settings WHERE key = ?`, [key]))?.value;
@@ -21,15 +21,15 @@ async function stripe(path, params) {
   return body;
 }
 
-let checked = 0;
+const checkedAt = new Map(); // family -> last Stripe check
 async function subscribed() {
   const id = await read('stripe_subscription');
   if (!id) return false;
-  if (ready() && Date.now() - checked > 6 * 3600 * 1000) {
+  if (ready() && Date.now() - (checkedAt.get(currentFamily()) || 0) > 6 * 3600 * 1000) {
     try {
       const sub = await stripe(`subscriptions/${encodeURIComponent(id)}`);
       await write('stripe_status', sub.status);
-      checked = Date.now();
+      checkedAt.set(currentFamily(), Date.now());
     } catch (err) { console.warn('[billing] status check failed:', err.message); }
   }
   return ['active', 'trialing'].includes(await read('stripe_status'));
@@ -64,7 +64,7 @@ function register(app, { requirePin }) {
     if (s.metadata?.app !== 'cando' || s.status !== 'complete' || !s.subscription) throw new HttpError(402, 'The payment is not complete yet');
     await write('stripe_subscription', String(s.subscription));
     await write('stripe_status', 'active');
-    checked = 0;
+    checkedAt.delete(currentFamily());
     return status();
   });
 }
