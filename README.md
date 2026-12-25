@@ -6,6 +6,7 @@ A gamified, ADHD-first visual chore companion designed for children (ages 5–12
 
 ## 🌟 Key Features & ADHD Psychology
 
+
 - 🚀 **No Ticking Numbers**: Visual progress bar featuring an animated spaceship cruising toward a planetary goal, eliminating time anxiety.
 - 🧩 **Chunking (1 Step at a Time)**: Prevents cognitive overload by displaying only a single micro-task card at any moment.
 - 🔊 **Audio First**: Recorded Popo voice clips and gentle audio synthesizer cues (Web Audio API) so children can set the device down and clean with both hands.
