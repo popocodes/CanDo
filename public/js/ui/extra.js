@@ -6,7 +6,7 @@ const { S, esc, api, screen, go, modal, toast, art, popo, btn, to, link, top, fi
 const page = (body, foot = '') => `<div class="scroll center">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}`;
 const heading = (h, sub) => `<div><h1>${h}</h1><p class="sub">${sub}</p></div>`;
 const stretch = html => `<div style="align-self:stretch;display:flex;flex-direction:column;gap:10px">${html}</div>`;
-const password = (name, label) => `<div class="pw-wrap" style="position:relative;display:flex;align-items:center;width:100%">${C.field('lock', name, label, '', 'type="password" maxlength="200" style="padding-right:42px"')}<button type="button" class="toggle-eye" aria-label="Show password" data-pw-toggle="${name}" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;padding:0 4px;cursor:pointer;display:inline-flex;align-items:center;opacity:0.65"><img src="/assets/ui/icons/eye-privacy.svg" alt="" width="20" height="20"></button></div>`;
+const password = (name, label) => `<div class="pw-wrap">${C.field('lock', name, label, '', 'type="password" maxlength="200"')}<button type="button" class="toggle-eye" aria-label="Show password" data-pw-toggle="${name}"><img src="/assets/ui/icons/eye-privacy.svg" alt="" width="20" height="20"></button></div>`;
 const email = () => field('mail', 'email', 'Email address', '', 'type="email" maxlength="254" autocapitalize="none"');
 
 let auth = null;
@@ -21,7 +21,6 @@ document.addEventListener('click', (e) => {
   const show = input.type === 'password';
   input.type = show ? 'text' : 'password';
   btnEl.classList.toggle('is-visible', show);
-  btnEl.style.opacity = show ? '1' : '0.65';
   btnEl.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 
@@ -163,7 +162,7 @@ screen('c.wheel', () => {
   const slice = 360 / options.length;
   let chosen = null, timer;
   return {
-    html: page(`${top({ backTo: 'c.home', logo: false })}${heading('Mission Wheel', 'Can’t pick? Let Popo spin for you.')}<div style="position:relative;width:min(280px,80vw);aspect-ratio:1"><div id="wheel" style="width:100%;height:100%;border-radius:50%;border:8px solid #fff;box-shadow:0 8px 24px rgba(75,46,122,.25);transition:transform 2.6s cubic-bezier(.15,.7,.1,1);background:conic-gradient(${options.map((_, i) => `${COLORS[i % 5]} ${i * slice}deg ${(i + 1) * slice}deg`).join(',')})">${options.map((_, i) => `<b style="position:absolute;left:50%;top:50%;color:#fff;font-size:24px;transform:translate(-50%,-50%) rotate(${(i + .5) * slice}deg) translateY(-90px)">${i + 1}</b>`).join('')}</div><span aria-hidden="true" style="position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:28px">🔻</span></div><ol style="text-align:left;font-weight:800">${options.map(q => `<li>${esc(q.title)}</li>`).join('')}</ol><h2 id="result" role="status"></h2>`,
+    html: page(`${top({ backTo: 'c.home', logo: false })}${heading('Mission Wheel', 'Can’t pick? Let Popo spin for you.')}<div style="position:relative;width:min(280px,80vw);aspect-ratio:1"><div id="wheel" style="width:100%;height:100%;border-radius:50%;border:8px solid #fff;box-shadow:0 8px 24px rgba(75,46,122,.25);transition:transform 2.6s cubic-bezier(.15,.7,.1,1);background:conic-gradient(${options.map((_, i) => `${COLORS[i % 5]} ${i * slice}deg${(i + 1) * slice}deg`).join(',')})">${options.map((_, i) => `<b style="position:absolute;left:50%;top:50%;color:#fff;font-size:24px;transform:translate(-50%,-50%) rotate(${(i + .5) * slice}deg) translateY(-90px)">${i + 1}</b>`).join('')}</div><span aria-hidden="true" style="position:absolute;top:-14px;left:50\%;transform:translateX(-50\%);font-size:28px">🔻</span></div><ol style="text-align:left;font-weight:800">${options.map(q => `<li>${esc(q.title)}</li>`).join('')}</ol><h2 id="result" role="status"></h2>`,
       btn('Spin!', 'spin')),
     mount: () => () => clearTimeout(timer),
     on: {
