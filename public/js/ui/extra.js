@@ -6,7 +6,7 @@ const { S, esc, api, screen, go, modal, toast, art, popo, btn, to, link, top, fi
 const page = (body, foot = '') => `<div class="scroll center">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}`;
 const heading = (h, sub) => `<div><h1>${h}</h1><p class="sub">${sub}</p></div>`;
 const stretch = html => `<div style="align-self:stretch;display:flex;flex-direction:column;gap:10px">${html}</div>`;
-const password = (name, label) => `${C.field('lock', name, label, '', 'type="password" maxlength="200"')}<button type="button" class="toggle-eye" aria-label="Show password" data-pw-toggle="${name}"><img src="/assets/ui/icons/eye-privacy.svg" alt="" width="20" height="20"></button>`;
+const password = (name, label) => `<div class="pw-wrap" style="position:relative;display:flex;align-items:center;width:100%">${C.field('lock', name, label, '', 'type="password" maxlength="200" style="padding-right:42px"')}<button type="button" class="toggle-eye" aria-label="Show password" data-pw-toggle="${name}" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;padding:0 4px;cursor:pointer;display:inline-flex;align-items:center;opacity:0.65"><img src="/assets/ui/icons/eye-privacy.svg" alt="" width="20" height="20"></button></div>`;
 const email = () => field('mail', 'email', 'Email address', '', 'type="email" maxlength="254" autocapitalize="none"');
 
 let auth = null;
@@ -15,11 +15,13 @@ const loadAuth = async () => (auth = await api('/api/v2/auth/status'));
 document.addEventListener('click', (e) => {
   const btnEl = e.target.closest('[data-pw-toggle]');
   if (!btnEl) return;
-  const input = document.querySelector(`[name="${btnEl.dataset.pwToggle}"]`);
+  const wrap = btnEl.closest('.pw-wrap');
+  const input = wrap?.querySelector('input') || document.querySelector(`[name="${btnEl.dataset.pwToggle}"]`);
   if (!input) return;
   const show = input.type === 'password';
   input.type = show ? 'text' : 'password';
   btnEl.classList.toggle('is-visible', show);
+  btnEl.style.opacity = show ? '1' : '0.65';
   btnEl.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
 });
 
