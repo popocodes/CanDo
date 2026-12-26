@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://rhode-population-luke-tricks.trycloudflare.com/api/:path*"
+    },
+    {
+      "source": "/uploads/:path*",
+      "destination": "https://rhode-population-luke-tricks.trycloudflare.com/uploads/:path*"
     }
   ]
 }
