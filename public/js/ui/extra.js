@@ -6,24 +6,11 @@ const { S, esc, api, screen, go, modal, toast, art, popo, btn, to, link, top, fi
 const page = (body, foot = '') => `<div class="scroll center">${body}</div>${foot ? `<div class="foot">${foot}</div>` : ''}`;
 const heading = (h, sub) => `<div><h1>${h}</h1><p class="sub">${sub}</p></div>`;
 const stretch = html => `<div style="align-self:stretch;display:flex;flex-direction:column;gap:10px">${html}</div>`;
-const password = (name, label) => `<div class="pw-wrap">${C.field('lock', name, label, '', 'type="password" maxlength="200"')}<button type="button" class="toggle-eye" aria-label="Show password" data-pw-toggle="${name}"><img src="/assets/ui/icons/eye-privacy.svg" alt="" width="20" height="20"></button></div>`;
+const password = (name, label) => C.field('lock', name, label, '', 'type="password" maxlength="200"');
 const email = () => field('mail', 'email', 'Email address', '', 'type="email" maxlength="254" autocapitalize="none"');
 
 let auth = null;
 const loadAuth = async () => (auth = await api('/api/v2/auth/status'));
-
-document.addEventListener('click', (e) => {
-  const btnEl = e.target.closest('[data-pw-toggle]');
-  if (!btnEl) return;
-  const wrap = btnEl.closest('.pw-wrap');
-  const input = wrap?.querySelector('input') || document.querySelector(`[name="${btnEl.dataset.pwToggle}"]`);
-  if (!input) return;
-  const show = input.type === 'password';
-  input.type = show ? 'text' : 'password';
-  btnEl.classList.toggle('is-visible', show);
-  btnEl.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-});
-
 // Screens that depend on what the server has set up draw once, then again when it answers.
 function withAuth(view) {
   return (p) => {
